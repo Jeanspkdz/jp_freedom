@@ -62,8 +62,8 @@ import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.StudyTimerSession
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskStatus
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime

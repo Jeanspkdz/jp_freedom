@@ -1,4 +1,4 @@
-package com.jp.freedom.ui
+package com.jp.freedom.tasks.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskMutationResult
-import com.jp.freedom.domain.TaskSaveResult
-import com.jp.freedom.domain.TaskStatus
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskMutationResult
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -54,7 +54,12 @@ fun TasksScreen(
     val scope = rememberCoroutineScope()
     val selectedTask = tasks.firstOrNull { it.id == selectedTaskId }
     val activeIds = sessions.asSequence()
-        .filter { it.state == StudySessionState.ACTIVE || it.state == StudySessionState.PENDING_REVIEW || it.state == StudySessionState.REST_OFFERED }
+        .filter {
+            it.state == StudySessionState.ACTIVE ||
+                it.state == StudySessionState.PENDING_REVIEW ||
+                it.state == StudySessionState.REST_OFFERED ||
+                it.state == StudySessionState.BREAKING
+        }
         .mapNotNull { it.taskId }
         .toSet()
 
@@ -182,7 +187,7 @@ private fun TaskDetails(
                     Text(if (task.archived) "Restore task" else "Archive task")
                 }
             }
-            if (locked) Text("This task can’t be changed while its session is active or awaiting review.")
+            if (locked) Text("This task can’t be changed while its session is active, awaiting review, or resting.")
         }
     }
 }

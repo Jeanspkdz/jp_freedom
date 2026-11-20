@@ -1,4 +1,4 @@
-package com.jp.freedom.domain
+package com.jp.freedom.tasks.domain
 
 enum class TaskStatus { OPEN, COMPLETED }
 

@@ -15,12 +15,13 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jp.freedom.domain.FocusSettings
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskSaveResult
-import com.jp.freedom.domain.TaskMutationResult
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
+import com.jp.freedom.tasks.ui.TasksScreen
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
-import com.jp.freedom.domain.TaskStatus
+import com.jp.freedom.tasks.domain.TaskStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -149,5 +150,31 @@ class TasksFlowTest {
         compose.onNodeWithText("Rename").assertIsNotEnabled()
         compose.onNodeWithText("Complete task").assertIsNotEnabled()
         compose.onNodeWithText("Archive task").assertIsNotEnabled()
+    }
+
+    @Test fun selectedRestingTaskCannotBeRenamedCompletedOrArchived() {
+        val task = Task(id = "resting-writing", title = "Write proposal")
+        val session = StudyTimerSession(
+            id = "resting-writing-session", taskId = task.id, taskName = task.title,
+            durationMillis = Duration.ofMinutes(25).toMillis(), startedAt = Instant.parse("2026-11-20T12:00:00Z"),
+            state = StudySessionState.BREAKING,
+        )
+        compose.setContent {
+            FocusTheme {
+                TasksScreen(
+                    tasks = listOf(task),
+                    sessions = listOf(session),
+                    onBack = {},
+                    onCreateTask = { TaskSaveResult.Saved },
+                    onUpdateTask = { TaskMutationResult.Saved },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Write proposal").performClick()
+        compose.onNodeWithText("Rename").assertIsNotEnabled()
+        compose.onNodeWithText("Complete task").assertIsNotEnabled()
+        compose.onNodeWithText("Archive task").assertIsNotEnabled()
+        compose.onNodeWithText("This task can’t be changed while its session is active, awaiting review, or resting.").assertIsDisplayed()
     }
 }
