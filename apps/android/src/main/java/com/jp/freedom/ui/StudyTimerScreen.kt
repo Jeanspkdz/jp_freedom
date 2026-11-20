@@ -45,8 +45,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,19 +62,24 @@ import com.jp.freedom.domain.CompletionStatus
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.Task
+import com.jp.freedom.domain.TaskStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyTimerScreen(
     session: StudyTimerSession?, pendingReview: StudyTimerSession?,
     focusAreas: List<FocusArea>,
+    tasks: List<Task>,
     notificationPermissionDenied: Boolean,
     selectedAllowedAppsList: AllowedAppsList,
-    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?) -> Unit,
+    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, Task?) -> Unit,
+    onCreateTask: suspend (Task) -> Boolean,
     onOpenAllowedAppsLists: () -> Unit, onStop: () -> Unit,
     onResumeSession: () -> Unit,
     onOpenFocusAreaSettings: () -> Unit,
@@ -83,12 +90,24 @@ fun StudyTimerScreen(
     var minutes by remember { mutableIntStateOf(60) }
     var showDurationPicker by remember { mutableStateOf(false) }
     var showStartConfirmation by remember { mutableStateOf(false) }
+    var showTaskPicker by remember { mutableStateOf(false) }
+    var showTaskCreation by remember { mutableStateOf(false) }
+    var selectedTaskId by remember { mutableStateOf<String?>(null) }
+    var newTaskTitle by remember { mutableStateOf("") }
+    var newTaskDescription by remember { mutableStateOf("") }
+    val createdTasks = remember { mutableStateListOf<Task>() }
+    val scope = rememberCoroutineScope()
+    var savingTask by remember { mutableStateOf(false) }
+    var taskSaveFailed by remember { mutableStateOf(false) }
+    val availableTasks = (tasks + createdTasks).distinctBy(Task::id).filter { it.status == TaskStatus.OPEN && !it.archived }
+    val selectedTask = availableTasks.firstOrNull { it.id == selectedTaskId }
     var focusAreaId by remember(pendingReview?.id) { mutableStateOf<String?>(pendingReview?.focusAreaId) }
     var task by remember(pendingReview?.id) { mutableStateOf(pendingReview?.taskName.orEmpty()) }
     var note by remember(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
     var remaining by remember(pendingReview?.id) { mutableStateOf(pendingReview?.remaining.orEmpty()) }
     var status by remember(pendingReview?.id) { mutableStateOf<CompletionStatus?>(pendingReview?.completionStatus) }
     var nextTask by remember(session?.id) { mutableStateOf("") }
+    LaunchedEffect(session?.id, pendingReview?.id) { selectedTaskId = null }
     var clockTick by remember { mutableIntStateOf(0) }
     val selectedMinutes = minutes
     val validDuration = selectedMinutes in 1..720
@@ -289,6 +308,14 @@ fun StudyTimerScreen(
                             }
                         }
                     }
+                    Text("Task", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(selectedTask?.title ?: "No task", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Optional. The task stays fixed for this session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(onClick = { showTaskPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose task") }
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Focus area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text("Manage", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onOpenFocusAreaSettings).padding(8.dp))
@@ -343,12 +370,62 @@ fun StudyTimerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showStartConfirmation = false
-                    onStart(Duration.ofMinutes(selectedMinutes.toLong()), selectedAllowedAppsList, focusAreaId)
+                    onStart(Duration.ofMinutes(selectedMinutes.toLong()), selectedAllowedAppsList, focusAreaId, selectedTask)
                 }) { Text("Start session") }
             },
             dismissButton = {
                 TextButton(onClick = { showStartConfirmation = false }) { Text("Back") }
             },
+        )
+    }
+    if (showTaskPicker) {
+        AlertDialog(
+            onDismissRequest = { showTaskPicker = false },
+            title = { Text("Choose a task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { selectedTaskId = null; showTaskPicker = false }) { Text("No task") }
+                    availableTasks.forEach { task ->
+                        TextButton(onClick = { selectedTaskId = task.id; showTaskPicker = false }) {
+                            Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    TextButton(onClick = { showTaskPicker = false; showTaskCreation = true }) { Text("Create task") }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    if (showTaskCreation) {
+        AlertDialog(
+            onDismissRequest = { showTaskCreation = false },
+            title = { Text("Create task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newTaskTitle, { newTaskTitle = it }, label = { Text("Task title") }, singleLine = true)
+                    OutlinedTextField(newTaskDescription, { newTaskDescription = it }, label = { Text("Description (optional)") })
+                    if (taskSaveFailed) Text("Couldn't save the task. Try again.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newTaskTitle.isNotBlank() && !savingTask, onClick = {
+                    val task = Task(title = newTaskTitle.trim(), description = newTaskDescription.trim())
+                    scope.launch {
+                        savingTask = true
+                        val saved = onCreateTask(task)
+                        savingTask = false
+                        if (saved) {
+                            createdTasks += task
+                            selectedTaskId = task.id
+                            newTaskTitle = ""
+                            newTaskDescription = ""
+                            taskSaveFailed = false
+                            showTaskCreation = false
+                        } else taskSaveFailed = true
+                    }
+                }) { Text(if (savingTask) "Saving…" else "Create and select") }
+            },
+            dismissButton = { TextButton(onClick = { showTaskCreation = false }) { Text("Cancel") } },
         )
     }
 }

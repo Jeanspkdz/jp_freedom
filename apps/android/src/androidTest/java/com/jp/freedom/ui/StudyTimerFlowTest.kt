@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.runtime.Composable
 import android.Manifest
@@ -18,9 +19,12 @@ import java.io.FileInputStream
 import com.jp.freedom.data.SyncStatus
 import com.jp.freedom.domain.AllowedAppsList
 import com.jp.freedom.domain.FocusSettings
+import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.Task
+import com.jp.freedom.domain.TaskStatus
 import com.jp.freedom.enforcement.StudySessionNotifier
 import java.time.Duration
 import java.time.Instant
@@ -75,10 +79,12 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = session(StudySessionState.PENDING_REVIEW),
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = { continued = true },
@@ -102,10 +108,12 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = null,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = { pickerOpened = true },
                     onStop = {},
                     onResumeSession = {},
@@ -116,8 +124,90 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Choose list").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Choose list").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(pickerOpened) }
+    }
+
+    @Test
+    fun timerPickerDefaultsToNoTaskShowsOnlyOpenTasksAndKeepsTaskAndFocusAreaSeparate() {
+        val openTask = Task(id = "open-1", title = "Read chapter four")
+        val completedTask = Task(id = "done-1", title = "Finished task", status = TaskStatus.COMPLETED)
+        val archivedTask = Task(id = "archived-1", title = "Archived task", archived = true)
+        var startedTask: Task? = null
+        var startedFocusArea: String? = null
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = null,
+                    focusAreas = listOf(FocusArea("math", "Math")),
+                    tasks = listOf(openTask, completedTask, archivedTask),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, areaId, task -> startedFocusArea = areaId; startedTask = task },
+                    onCreateTask = { true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _, _, _ -> },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("No task").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Read chapter four").assertIsDisplayed()
+        compose.onNodeWithText("Finished task").assertDoesNotExist()
+        compose.onNodeWithText("Archived task").assertDoesNotExist()
+        compose.onNodeWithText("Read chapter four").performClick()
+        compose.onNodeWithText("Math").performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(1).performClick()
+
+        compose.runOnIdle {
+            assertTrue(startedTask == openTask)
+            assertTrue(startedFocusArea == "math")
+        }
+    }
+
+    @Test
+    fun timerPickerCanCreateAndSelectATask() {
+        var createdTask: Task? = null
+        var startedTask: Task? = null
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = null,
+                    focusAreas = emptyList(),
+                    tasks = emptyList(),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, _, task -> startedTask = task },
+                    onCreateTask = { task -> createdTask = task; true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _, _, _ -> },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Create task").performClick()
+        compose.onNodeWithText("Task title").performTextInput("Draft essay")
+        compose.onNodeWithText("Create and select").performClick()
+        compose.waitUntil(5_000) { createdTask != null }
+        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(1).performClick()
+
+        compose.runOnIdle { assertTrue(startedTask?.id == createdTask?.id) }
     }
 
     @Test
@@ -133,10 +223,12 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = expired,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
@@ -166,10 +258,12 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = aboutToExpire,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
@@ -196,10 +290,12 @@ class StudyTimerFlowTest {
                     session = session(StudySessionState.ACTIVE),
                     pendingReview = null,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
