@@ -22,6 +22,9 @@ import com.jp.freedom.domain.StudySessionStore
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.SavedAccessProfile
 import com.jp.freedom.domain.SyncFieldConflict
+import com.jp.freedom.domain.Task
+import com.jp.freedom.domain.TaskStatus
+import com.jp.freedom.domain.TaskSaveResult
 import com.jp.freedom.sync.SyncScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -126,6 +129,33 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
 
     fun studySessions(): List<StudyTimerSession> = readStudySessions(database.readableDatabase)
+
+    fun tasks(): List<Task> = database.readableDatabase.query(
+        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
+        null, null, null, null, "created_at ASC",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) add(Task(
+            id = cursor.getString(0),
+            title = cursor.getString(1),
+            description = cursor.getString(2),
+            status = TaskStatus.valueOf(cursor.getString(3)),
+            archived = cursor.getInt(4) != 0,
+        ))
+    } }
+
+    fun saveTask(task: Task): TaskSaveResult {
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskSaveResult.InvalidTitle
+        database.writableDatabase.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
+            put("id", task.id)
+            put("title", title)
+            put("description", task.description.trim())
+            put("status", TaskStatus.OPEN.name)
+            put("archived", 0)
+            put("created_at", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+        return TaskSaveResult.Saved
+    }
 
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",
@@ -837,6 +867,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             createAccessProfileTable(db)
             createFocusAreaTable(db)
             createAllowedAppsListTable(db)
+            createTaskTable(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -931,6 +962,14 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 20) migrateFocusAreaTable(db)
             if (oldVersion < 21) createFocusAreaTable(db)
             if (oldVersion < 22) migrateAllowedAppsLists(db)
+            if (oldVersion < 23) createTaskTable(db)
+        }
+
+        private fun createTaskTable(db: SQLiteDatabase) {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_TASKS (
+                id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+            )""")
         }
 
         private fun migrateFocusAreaTable(db: SQLiteDatabase) {
@@ -1129,7 +1168,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 22
+            private const val DATABASE_VERSION = 23
         }
     }
 
@@ -1138,6 +1177,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         const val TABLE_SETTINGS = "focus_settings"
         const val TABLE_DESKTOP_DOMAINS = "desktop_blocked_domains"
         const val TABLE_ALLOWED_APPS_LISTS = "allowed_apps_lists"
+        const val TABLE_TASKS = "tasks"
         const val TABLE_SYNC_STATE = "sync_state"
         const val TABLE_SYNC_CHANGES = "sync_changes"
         const val COLUMN_ID = "id"
