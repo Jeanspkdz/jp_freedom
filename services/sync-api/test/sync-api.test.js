@@ -307,7 +307,7 @@ test('a Chrome study session is shared with Android without changing the plan', 
   const api = createSyncApi({ store, token });
   const started = {
     id: 'study-1', startedAt: '2026-11-16T12:00:00.000Z', durationMillis: 30 * 60_000,
-    state: 'ACTIVE', accessProfile: 'ESSENTIALS_ONLY', taskName: '',
+    state: 'ACTIVE', accessProfile: 'ESSENTIALS_ONLY', taskName: '', taskId: 'task-1',
   };
   const write = await api(request('/v1/session', { method: 'PUT', body: { expectedRevision: 0, session: started } }));
   assert.equal(write.status, 200);

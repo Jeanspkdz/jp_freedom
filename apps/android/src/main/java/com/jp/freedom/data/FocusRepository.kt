@@ -265,6 +265,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun saveStudySession(session: StudyTimerSession) {
         val values = ContentValues().apply {
             put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
             put("access_profile", "ESSENTIALS_ONLY")
             put("profile_id", session.profileId)
             put("profile_name", session.profileName)
@@ -317,6 +318,13 @@ class FocusRepository(context: Context) : StudySessionStore {
         var started = false
         db.beginTransaction()
         try {
+            if (session.taskId != null) {
+                val taskIsSelectable = db.query(
+                    TABLE_TASKS, arrayOf("id"), "id = ? AND status = ? AND archived = 0",
+                    arrayOf(session.taskId, TaskStatus.OPEN.name), null, null, null, "1",
+                ).use { it.moveToFirst() }
+                if (!taskIsSelectable) return false
+            }
             val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "BREAKING")).use { it.moveToFirst() }
             if (existing) return false
             saveStudySession(session)
@@ -363,6 +371,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
                 taskName = cursor.getString(cursor.getColumnIndexOrThrow("task_name")),
                 durationMillis = cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")),
+                taskId = cursor.getColumnIndexOrThrow("task_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
                 profileId = cursor.getColumnIndexOrThrow("profile_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
                 profileName = cursor.getString(cursor.getColumnIndexOrThrow("profile_name")),
                 allowedPackages = cursor.getColumnIndexOrThrow("allowed_packages").let { if (cursor.isNull(it)) null else jsonPackages(cursor.getString(it)) },
@@ -683,6 +692,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                     item.optString("profileId").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("profileName", "Essentials only"),
                     item.optJSONArray("allowedPackages")?.let { packages -> (0 until packages.length()).map(packages::getString).toSet() },
+                    item.optString("taskId").takeIf { it.isNotBlank() && it != "null" },
                 ))
             }
         }
@@ -695,6 +705,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 put("endsAt", item.endsAt.toString()); put("accessProfile", item.accessProfile.name)
                 put("profileId", item.profileId ?: JSONObject.NULL)
                 put("profileName", item.profileName)
+                put("taskId", item.taskId ?: JSONObject.NULL)
                 item.allowedPackages?.let { put("allowedPackages", JSONArray(it.sorted())) }
             }) }
         }
@@ -713,6 +724,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             SharedStudySession(
                 id = session.id,
                 taskName = session.taskName,
+                taskId = session.taskId,
                 startedAt = session.startedAt,
                 endsAt = session.startedAt.plusMillis(session.durationMillis),
                 accessProfile = session.accessProfile,
@@ -836,6 +848,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     private fun saveSessionRow(db: SQLiteDatabase, session: StudyTimerSession) {
         val values = ContentValues().apply {
             put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
             put("access_profile", session.accessProfile.name); put("started_at", session.startedAt.toEpochMilli())
             put("profile_id", session.profileId)
             put("profile_name", session.profileName)
@@ -963,6 +976,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 21) createFocusAreaTable(db)
             if (oldVersion < 22) migrateAllowedAppsLists(db)
             if (oldVersion < 23) createTaskTable(db)
+            if (oldVersion < 24) addColumnIfMissing(db, "study_sessions", "task_id", "TEXT")
         }
 
         private fun createTaskTable(db: SQLiteDatabase) {
@@ -1037,7 +1051,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         private fun createStudySessionTable(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE IF NOT EXISTS study_sessions (
-                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, duration_ms INTEGER NOT NULL,
+                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, task_id TEXT, duration_ms INTEGER NOT NULL,
                 access_profile TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
                 actual_ms INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
                 completion_status TEXT, note TEXT NOT NULL DEFAULT '', remaining TEXT NOT NULL DEFAULT '',
@@ -1168,7 +1182,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 23
+            private const val DATABASE_VERSION = 24
         }
     }
 

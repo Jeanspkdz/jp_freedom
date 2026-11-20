@@ -12,6 +12,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudyTimerControllerTest {
+    @Test fun selectedTaskAndFocusAreaStayAttachedToSessionAndEarlyStopCountsActualTime() {
+        val store = MemorySessionStore()
+        val started = controller(store, "2026-11-10T12:00:00Z").start(
+            Duration.ofMinutes(60),
+            AllowedAppsList.ESSENTIALS,
+            focusAreaId = "math",
+            task = Task(id = "task-1", title = "Read chapter four"),
+        )!!
+
+        assertEquals("task-1", started.taskId)
+        assertEquals("Read chapter four", started.taskName)
+        assertEquals("math", started.focusAreaId)
+        val ended = controller(store, "2026-11-10T12:17:00Z").stop()
+        assertEquals("task-1", ended?.taskId)
+        assertEquals(17 * 60_000L, ended?.actualMillis)
+    }
+
+    @Test fun aTimerWithoutTaskStartsUnassignedAndStillCountsActualStudyTime() {
+        val store = MemorySessionStore()
+        val controller = controller(store, "2026-11-10T12:00:00Z")
+        val started = controller.start(Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS)!!
+
+        assertNull(started.taskId)
+        assertEquals("", started.taskName)
+        assertEquals(StudySessionState.ACTIVE, store.activeStudySession()?.state)
+        val ended = controller(store, "2026-11-10T12:05:00Z").stop()!!
+        assertEquals(5 * 60_000L, ended.actualMillis)
+        val review = StudyTimerPolicy.dailyReview(
+            java.time.LocalDate.parse("2026-11-10"), java.time.ZoneOffset.UTC, 180,
+            listOf(ended), Instant.parse("2026-11-10T12:05:00Z"),
+        )
+        assertEquals(5L, review.actualMinutes)
+    }
+
     @Test fun activeSessionLocksItsSavedProfileUntilItEnds() {
         val store = MemorySessionStore()
         val controller = controller(store, "2026-11-10T12:00:00Z")

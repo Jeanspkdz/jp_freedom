@@ -71,6 +71,13 @@ private enum class AppPage {
     TASKS,
 }
 
+private data class TimerStartRequest(
+    val duration: Duration,
+    val allowedAppsList: AllowedAppsList,
+    val focusAreaId: String?,
+    val task: Task?,
+)
+
 @Composable
 fun FocusApp(
     repository: FocusRepository,
@@ -111,10 +118,10 @@ fun FocusApp(
     var dailyReviewDate by remember { mutableStateOf(requestedDailyReviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()) }
     var dailyReviewReminderTime by remember { mutableStateOf(com.jp.freedom.enforcement.DailyReviewReminder.time(context).toString()) }
     val studyTimerController = remember(repository) { StudyTimerController(repository) }
-    var queuedTimerStart by remember { mutableStateOf<Triple<Duration, AllowedAppsList, String?>?>(null) }
-    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?) {
+    var queuedTimerStart by remember { mutableStateOf<TimerStartRequest?>(null) }
+    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, task: Task?) {
         scope.launch {
-            val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId) }
+            val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
             if (started != null) {
                 com.jp.freedom.enforcement.StudySessionNotifier.showActive(context, started)
                 PolicyAlarmScheduler.scheduleNext(context)
@@ -130,14 +137,14 @@ fun FocusApp(
     var notificationPermissionDenied by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationPermissionDenied = !granted
-        if (granted) queuedTimerStart?.let { (duration, list, focusAreaId) -> persistTimerStart(duration, list, focusAreaId) }
+        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.task) }
         queuedTimerStart = null
     }
-    val startTimer: (Duration, AllowedAppsList, String?) -> Unit = { duration, allowedAppsList, focusAreaId ->
+    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = { duration, allowedAppsList, focusAreaId, task ->
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            queuedTimerStart = Triple(duration, allowedAppsList, focusAreaId)
+            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, task)
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else persistTimerStart(duration, allowedAppsList, focusAreaId)
+        } else persistTimerStart(duration, allowedAppsList, focusAreaId, task)
     }
     val notificationsAllowed = (Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
@@ -224,7 +231,7 @@ fun FocusApp(
     }
 
     LaunchedEffect(page, refreshVersion) {
-        if (page == AppPage.TASKS) tasks = withContext(Dispatchers.IO) { repository.tasks() }
+        if (page == AppPage.TASKS || page == AppPage.STUDY_TIMER) tasks = withContext(Dispatchers.IO) { repository.tasks() }
     }
 
     LaunchedEffect(blockedRequestVersion, initialBlockedReason) {
@@ -486,10 +493,19 @@ fun FocusApp(
             session = studySession,
             pendingReview = pendingReview,
             focusAreas = focusAreas,
+            tasks = tasks,
             notificationPermissionDenied = notificationPermissionDenied,
             selectedAllowedAppsList = selectedAllowedAppsList,
             onBack = { page = AppPage.HOME },
             onStart = startTimer,
+            onCreateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.saveTask(task) }
+                if (result == TaskSaveResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result == TaskSaveResult.Saved
+            },
             onOpenAllowedAppsLists = {
                 allowedAppsListsReturnPage = AppPage.STUDY_TIMER
                 page = AppPage.ALLOWED_APPS_LISTS

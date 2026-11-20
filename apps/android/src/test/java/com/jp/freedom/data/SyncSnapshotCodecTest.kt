@@ -24,6 +24,7 @@ class SyncSnapshotCodecTest {
                 "phone-1", "Reading", Instant.parse("2026-11-05T10:00:00Z"),
                 Instant.parse("2026-11-05T11:00:00Z"), AccessProfile.ESSENTIALS_ONLY,
                 "profile-1", "Reading apps", setOf("reader.app", "com.android.settings"),
+                taskId = "task-1",
             ),
         )
         assertEquals(snapshot, SyncSnapshotCodec.decode(SyncSnapshotCodec.encode(snapshot)))
@@ -128,7 +129,7 @@ class SyncSnapshotCodecTest {
     @Test
     fun reviewedStudyHistoryAndReviewFieldsSurviveTheSyncContract() {
         val session = StudyTimerSession(
-            id = "history-1", taskName = "Read chapter four", durationMillis = 3_600_000,
+            id = "history-1", taskName = "Read chapter four", durationMillis = 3_600_000, taskId = "task-1",
             accessProfile = AccessProfile.ESSENTIALS_ONLY,
             startedAt = Instant.parse("2026-11-05T10:00:00Z"),
             endedAt = Instant.parse("2026-11-05T11:00:00Z"), actualMillis = 3_600_000,

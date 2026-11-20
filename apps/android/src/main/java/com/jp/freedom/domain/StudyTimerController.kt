@@ -37,10 +37,10 @@ class StudyTimerController(
     fun canMaintainProfile(profileId: String): Boolean =
         store.activeStudySession()?.profileId != profileId
 
-    fun start(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String? = null): StudyTimerSession? {
+    fun start(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String? = null, task: Task? = null): StudyTimerSession? {
         if (!canStartAnother()) return null
         return StudyTimerSession.start("", duration, allowedAppsList, Instant.now(clock))
-            .copy(focusAreaId = focusAreaId)
+            .copy(taskId = task?.id, taskName = task?.title.orEmpty(), focusAreaId = focusAreaId)
             .takeIf(store::startStudySession)
     }
 

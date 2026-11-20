@@ -61,6 +61,37 @@ class FocusFlowAndroidTest {
         }
     }
 
+    @Test fun selectedTaskAssociationSurvivesRepositoryRestartWithoutChangingLegacyHistory() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            val task = Task(id = "math-review", title = "Review algebra")
+            assertEquals(TaskSaveResult.Saved, repository.saveTask(task))
+            val selected = StudyTimerSession.start(
+                task.title, Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, Instant.parse("2026-11-10T12:00:00Z"),
+            ).copy(taskId = task.id)
+            assertEquals(true, repository.startStudySession(selected))
+
+            val legacy = StudyTimerSession(
+                id = "legacy-session", taskName = "Old free-text activity", durationMillis = 1_800_000,
+                startedAt = Instant.parse("2026-11-09T12:00:00Z"), actualMillis = 900_000,
+                state = StudySessionState.REVIEWED,
+            )
+            repository.saveStudySession(legacy)
+
+            val reopened = FocusRepository(context)
+            assertEquals(task.id, reopened.activeStudySession()?.taskId)
+            val restoredLegacy = reopened.studySessions().single { it.id == legacy.id }
+            assertEquals(legacy.taskName, restoredLegacy.taskName)
+            assertEquals(legacy.durationMillis, restoredLegacy.durationMillis)
+            assertEquals(legacy.actualMillis, restoredLegacy.actualMillis)
+            assertEquals(null, restoredLegacy.taskId)
+        } finally {
+            context.deleteDatabase("jp-freedom.db")
+        }
+    }
+
     @Test fun activeTimerLocksExistingDesktopSites() {
         val context = isolatedContext()
         context.deleteDatabase("jp-freedom.db")
@@ -107,7 +138,7 @@ class FocusFlowAndroidTest {
             assertEquals("English", area.name)
 
             SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("jp-freedom.db"), null).use { db ->
-                assertEquals(23, db.version)
+                assertEquals(24, db.version)
                 db.query("focus_areas", arrayOf("id", "name", "position"), null, null, null, null, null).use { cursor ->
                     assertEquals(1, cursor.count)
                     assertEquals(setOf("id", "name", "position"), (0 until cursor.columnCount).map { cursor.getColumnName(it) }.toSet())
