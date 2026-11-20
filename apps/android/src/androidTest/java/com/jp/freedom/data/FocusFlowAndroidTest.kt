@@ -11,10 +11,10 @@ import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskSaveResult
-import com.jp.freedom.domain.TaskMutationResult
-import com.jp.freedom.domain.TaskStatus
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
+import com.jp.freedom.tasks.domain.TaskStatus
 import com.jp.freedom.enforcement.DailyReviewReminder
 import com.jp.freedom.enforcement.DailyReviewReminderReceiver
 import java.io.File
@@ -130,6 +130,25 @@ class FocusFlowAndroidTest {
             assertEquals(legacy.durationMillis, restoredLegacy.durationMillis)
             assertEquals(legacy.actualMillis, restoredLegacy.actualMillis)
             assertEquals(null, restoredLegacy.taskId)
+        } finally {
+            context.deleteDatabase("jp-freedom.db")
+        }
+    }
+
+    @Test fun taskCannotBeMutatedWhileItsLinkedSessionIsResting() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            val task = Task(id = "resting-task", title = "Review notes")
+            assertEquals(TaskSaveResult.Saved, repository.saveTask(task))
+            val session = StudyTimerSession.start(
+                task.title, Duration.ofMinutes(25), AllowedAppsList.ESSENTIALS, Instant.now(),
+            ).copy(taskId = task.id, state = StudySessionState.BREAKING)
+            repository.saveStudySession(session)
+
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(title = "Changed")))
+            assertEquals("Review notes", repository.tasks().single().title)
         } finally {
             context.deleteDatabase("jp-freedom.db")
         }

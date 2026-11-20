@@ -22,10 +22,10 @@ import com.jp.freedom.domain.StudySessionStore
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.SavedAccessProfile
 import com.jp.freedom.domain.SyncFieldConflict
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskStatus
-import com.jp.freedom.domain.TaskSaveResult
-import com.jp.freedom.domain.TaskMutationResult
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
 import com.jp.freedom.sync.SyncScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -157,12 +157,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             put("created_at", System.currentTimeMillis())
         }, SQLiteDatabase.CONFLICT_IGNORE)
         if (inserted != -1L) return TaskSaveResult.Saved
-        val selected = db.query(
-            "study_sessions", arrayOf("id"),
-            "task_id = ? AND state IN (?, ?, ?)",
-            arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
-            null, null, null, "1",
-        ).use { it.moveToFirst() }
+        val selected = hasInUseSessionForTask(db, task.id)
         return if (selected) TaskSaveResult.TaskInUse else TaskSaveResult.AlreadyExists
     }
 
@@ -174,12 +169,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         try {
             val exists = db.query(TABLE_TASKS, arrayOf("id"), "id = ?", arrayOf(task.id), null, null, null, "1").use { it.moveToFirst() }
             if (!exists) return TaskMutationResult.NotFound
-            val inUse = db.query(
-                "study_sessions", arrayOf("id"),
-                "task_id = ? AND state IN (?, ?, ?)",
-                arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
-                null, null, null, "1",
-            ).use { it.moveToFirst() }
+            val inUse = hasInUseSessionForTask(db, task.id)
             if (inUse) return TaskMutationResult.TaskInUse
             val changed = db.update(
                 TABLE_TASKS,
@@ -212,6 +202,19 @@ class FocusRepository(context: Context) : StudySessionStore {
         ) == 1
         return updated
     }
+
+    private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean = db.query(
+        "study_sessions", arrayOf("id"),
+        "task_id = ? AND state IN (?, ?, ?, ?)",
+        arrayOf(
+            taskId,
+            StudySessionState.ACTIVE.name,
+            StudySessionState.PENDING_REVIEW.name,
+            StudySessionState.REST_OFFERED.name,
+            StudySessionState.BREAKING.name,
+        ),
+        null, null, null, "1",
+    ).use { it.moveToFirst() }
 
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",

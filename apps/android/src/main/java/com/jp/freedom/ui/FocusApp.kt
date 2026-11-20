@@ -36,9 +36,10 @@ import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.InstalledApp
 import com.jp.freedom.domain.StudyTimerSession
-import com.jp.freedom.domain.Task
-import com.jp.freedom.domain.TaskSaveResult
-import com.jp.freedom.domain.TaskMutationResult
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
+import com.jp.freedom.tasks.ui.TasksScreen
 import com.jp.freedom.domain.StudyTimerController
 import com.jp.freedom.domain.StudyTimerDestination
 import com.jp.freedom.enforcement.BlockedReason

@@ -1,5 +1,6 @@
 package com.jp.freedom.domain
 
+import com.jp.freedom.tasks.domain.Task
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
