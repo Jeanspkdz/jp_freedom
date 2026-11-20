@@ -85,8 +85,8 @@ class StudyTimerController(
     fun review(taskName: String, outcome: SessionOutcome, note: String, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
         store.pendingStudyReview()?.let {
             StudyTimerPolicy.review(it, taskName, outcome, note).copy(
-                state = StudySessionState.BREAKING,
-                breakStartedAt = Instant.now(clock),
+                state = StudySessionState.REST_OFFERED,
+                breakStartedAt = null,
                 breakDurationMillis = breakDuration.toMillis(),
             ).also(store::saveStudySession)
         }
@@ -99,23 +99,28 @@ class StudyTimerController(
                 completionStatus = null,
                 outcome = null,
                 remaining = "",
-                state = StudySessionState.BREAKING,
-                breakStartedAt = Instant.now(clock),
+                state = StudySessionState.REST_OFFERED,
+                breakStartedAt = null,
                 breakDurationMillis = breakDuration.toMillis(),
             ).also(store::saveStudySession)
         }
+
+    fun startRest(): StudyTimerSession? = store.pendingStudyReview()?.takeIf { it.state == StudySessionState.REST_OFFERED }?.copy(
+        state = StudySessionState.BREAKING,
+        breakStartedAt = Instant.now(clock),
+    )?.also(store::saveStudySession)
+
+    fun skipRest(): StudyTimerSession? = store.pendingStudyReview()?.takeIf { it.state == StudySessionState.REST_OFFERED }?.copy(
+        state = StudySessionState.REVIEWED,
+    )?.also(store::saveStudySession)
 
     fun finishBreakIfDue(): StudyTimerSession? = store.activeStudySession()?.let {
         StudyTimerPolicy.finishBreakIfDue(it, Instant.now(clock))
     }?.also(store::saveStudySession)
 
-    fun endBreak(nextTask: String): StudyTimerSession? {
-        if (nextTask.isBlank()) return null
-        return store.activeStudySession()?.takeIf { it.state == StudySessionState.BREAKING }?.copy(
+    fun endBreak(): StudyTimerSession? = store.activeStudySession()?.takeIf { it.state == StudySessionState.BREAKING }?.copy(
             state = StudySessionState.REVIEWED,
-            nextTask = nextTask.trim(),
         )?.also(store::saveStudySession)
-    }
 
     fun dismissReview(): StudyTimerDestination = StudyTimerDestination.PLANNER
 }

@@ -54,7 +54,7 @@ fun TasksScreen(
     val scope = rememberCoroutineScope()
     val selectedTask = tasks.firstOrNull { it.id == selectedTaskId }
     val activeIds = sessions.asSequence()
-        .filter { it.state == StudySessionState.ACTIVE || it.state == StudySessionState.PENDING_REVIEW }
+        .filter { it.state == StudySessionState.ACTIVE || it.state == StudySessionState.PENDING_REVIEW || it.state == StudySessionState.REST_OFFERED }
         .mapNotNull { it.taskId }
         .toSet()
 
