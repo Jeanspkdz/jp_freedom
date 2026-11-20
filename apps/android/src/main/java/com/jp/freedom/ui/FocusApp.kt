@@ -36,6 +36,8 @@ import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.InstalledApp
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.Task
+import com.jp.freedom.domain.TaskSaveResult
 import com.jp.freedom.domain.StudyTimerController
 import com.jp.freedom.domain.StudyTimerDestination
 import com.jp.freedom.enforcement.BlockedReason
@@ -66,6 +68,7 @@ private enum class AppPage {
     STUDY_TIMER,
     SESSION_REVIEW,
     DAILY_REVIEW,
+    TASKS,
 }
 
 @Composable
@@ -99,6 +102,7 @@ fun FocusApp(
     var pendingReview by remember { mutableStateOf<StudyTimerSession?>(null) }
     var studySessions by remember { mutableStateOf(emptyList<StudyTimerSession>()) }
     var focusAreas by remember { mutableStateOf(emptyList<FocusArea>()) }
+    var tasks by remember { mutableStateOf(emptyList<Task>()) }
     var allowedAppsLists by remember { mutableStateOf(emptyList<AllowedAppsList>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }
     var selectedAllowedAppsList by remember { mutableStateOf(AllowedAppsList.ESSENTIALS) }
@@ -219,6 +223,10 @@ fun FocusApp(
         }
     }
 
+    LaunchedEffect(page, refreshVersion) {
+        if (page == AppPage.TASKS) tasks = withContext(Dispatchers.IO) { repository.tasks() }
+    }
+
     LaunchedEffect(blockedRequestVersion, initialBlockedReason) {
         if (initialBlockedReason != null) page = AppPage.BLOCKED
     }
@@ -261,7 +269,7 @@ fun FocusApp(
 
     BackHandler(enabled = page != AppPage.HOME) {
         page = when (page) {
-            AppPage.SETTINGS, AppPage.BLOCKED, AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW, AppPage.DAILY_REVIEW -> AppPage.HOME
+            AppPage.SETTINGS, AppPage.BLOCKED, AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW, AppPage.DAILY_REVIEW, AppPage.TASKS -> AppPage.HOME
             AppPage.ALLOWED_APPS_LISTS -> allowedAppsListsReturnPage
             AppPage.ALLOWED_APPS_LIST_EDITOR -> AppPage.ALLOWED_APPS_LISTS
             AppPage.HOME -> AppPage.HOME
@@ -300,11 +308,25 @@ fun FocusApp(
             settings = focusSettings,
             accessibilityEnabled = accessibilityEnabled,
             onOpenSettings = { page = AppPage.SETTINGS },
+            onOpenTasks = { page = AppPage.TASKS },
             onOpenStudyTimer = {
                 if (studySession == null && pendingReview == null) selectedAllowedAppsList = AllowedAppsList.ESSENTIALS
                 page = if (pendingReview != null) AppPage.SESSION_REVIEW else AppPage.STUDY_TIMER
             },
             onOpenDailyReview = { page = AppPage.DAILY_REVIEW },
+        )
+
+        AppPage.TASKS -> TasksScreen(
+            tasks = tasks,
+            onBack = { page = AppPage.HOME },
+            onCreateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.saveTask(task) }
+                if (result == TaskSaveResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result
+            },
         )
 
         AppPage.SETTINGS -> SettingsScreen(

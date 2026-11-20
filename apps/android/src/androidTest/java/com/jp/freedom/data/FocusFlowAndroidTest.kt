@@ -11,6 +11,9 @@ import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.Task
+import com.jp.freedom.domain.TaskSaveResult
+import com.jp.freedom.domain.TaskStatus
 import com.jp.freedom.enforcement.DailyReviewReminder
 import com.jp.freedom.enforcement.DailyReviewReminderReceiver
 import java.io.File
@@ -25,6 +28,39 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FocusFlowAndroidTest {
+    @Test fun tasksStartOpenAndUnarchivedAndPersistAcrossRepositoryInstances() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            val task = Task(id = "english-essay", title = "Write English essay", description = "Draft the introduction")
+
+            assertEquals(TaskSaveResult.Saved, repository.saveTask(task))
+
+            val reopenedTask = FocusRepository(context).tasks().single()
+            assertEquals(task, reopenedTask)
+            assertEquals(TaskStatus.OPEN, reopenedTask.status)
+            assertEquals(false, reopenedTask.archived)
+        } finally {
+            context.deleteDatabase("jp-freedom.db")
+        }
+    }
+
+    @Test fun taskTitleMustContainNonWhitespaceText() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            assertEquals(
+                TaskSaveResult.InvalidTitle,
+                repository.saveTask(Task(id = "blank", title = "   ", description = "Optional")),
+            )
+            assertEquals(emptyList<Task>(), repository.tasks())
+        } finally {
+            context.deleteDatabase("jp-freedom.db")
+        }
+    }
+
     @Test fun activeTimerLocksExistingDesktopSites() {
         val context = isolatedContext()
         context.deleteDatabase("jp-freedom.db")
@@ -71,7 +107,7 @@ class FocusFlowAndroidTest {
             assertEquals("English", area.name)
 
             SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("jp-freedom.db"), null).use { db ->
-                assertEquals(22, db.version)
+                assertEquals(23, db.version)
                 db.query("focus_areas", arrayOf("id", "name", "position"), null, null, null, null, null).use { cursor ->
                     assertEquals(1, cursor.count)
                     assertEquals(setOf("id", "name", "position"), (0 until cursor.columnCount).map { cursor.getColumnName(it) }.toSet())

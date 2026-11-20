@@ -273,6 +273,7 @@ class StudyTimerFlowTest {
             settings = FocusSettings(),
             accessibilityEnabled = true,
             onOpenSettings = {},
+            onOpenTasks = {},
             onOpenStudyTimer = onOpenStudyTimer,
             onOpenDailyReview = {},
         )
