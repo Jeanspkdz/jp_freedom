@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
-enum class StudySessionState { ACTIVE, PENDING_REVIEW, BREAKING, REVIEWED }
+enum class StudySessionState { ACTIVE, PENDING_REVIEW, REST_OFFERED, BREAKING, REVIEWED }
 enum class SessionOutcome { FINISHED, NOT_FINISHED }
 
 data class StudyTimerSession(

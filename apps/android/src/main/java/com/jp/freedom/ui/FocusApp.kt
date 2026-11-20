@@ -176,6 +176,7 @@ fun FocusApp(
 
     LaunchedEffect(dayOffset, activityResumeVersion, refreshVersion, page) {
         while (isActive) {
+            val wasResting = studySession?.state == com.jp.freedom.domain.StudySessionState.BREAKING
             val snapshot = withContext(Dispatchers.IO) {
                 val settings = repository.settings()
                 val domains = repository.desktopBlockedDomains()
@@ -187,6 +188,7 @@ fun FocusApp(
                     PolicyAlarmScheduler.broadcastRecheck(context)
                 }
                 if (studyTimerController.finishBreakIfDue() != null) {
+                    com.jp.freedom.enforcement.StudySessionNotifier.showRestFinished(context)
                     PolicyAlarmScheduler.scheduleNext(context)
                     PolicyAlarmScheduler.broadcastRecheck(context)
                 }
@@ -211,6 +213,7 @@ fun FocusApp(
             pendingReview = snapshot.pendingReview
             studySessions = snapshot.studySessions
             focusAreas = snapshot.focusAreas
+            if (wasResting && snapshot.studySession == null) page = AppPage.HOME
             stateLoaded = true
             delay(if (studySession != null || page == AppPage.STUDY_TIMER) 1_000 else if (page == AppPage.SETTINGS) 1_500 else 60_000)
         }
@@ -554,19 +557,47 @@ fun FocusApp(
                     }
                     tasks = withContext(Dispatchers.IO) { repository.tasks() }
                     com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)
-                    pendingReview = null
-                    studySession = reviewed
-                    page = AppPage.STUDY_TIMER
+                    pendingReview = reviewed
+                    studySession = null
+                    page = AppPage.SESSION_REVIEW
                     PolicyAlarmScheduler.scheduleNext(context)
                     PolicyAlarmScheduler.broadcastRecheck(context)
                     refreshVersion++
                 }
             },
-            onEndBreak = { nextTask ->
+            onStartRest = {
                 scope.launch {
-                    val ended = withContext(Dispatchers.IO) { studyTimerController.endBreak(nextTask) }
+                    val rest = withContext(Dispatchers.IO) { studyTimerController.startRest() }
+                    if (rest != null) {
+                        pendingReview = null
+                        studySession = rest
+                        com.jp.freedom.enforcement.StudySessionNotifier.showRest(context, rest)
+                        page = AppPage.STUDY_TIMER
+                        PolicyAlarmScheduler.scheduleNext(context)
+                        PolicyAlarmScheduler.broadcastRecheck(context)
+                        refreshVersion++
+                    }
+                }
+            },
+            onSkipRest = {
+                scope.launch {
+                    val skipped = withContext(Dispatchers.IO) { studyTimerController.skipRest() }
+                    if (skipped != null) {
+                        pendingReview = null
+                        studySession = null
+                        page = AppPage.HOME
+                        PolicyAlarmScheduler.scheduleNext(context)
+                        PolicyAlarmScheduler.broadcastRecheck(context)
+                        refreshVersion++
+                    }
+                }
+            },
+            onEndBreak = {
+                scope.launch {
+                    val ended = withContext(Dispatchers.IO) { studyTimerController.endBreak() }
                     if (ended != null) {
                         studySession = null
+                        com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)
                         PolicyAlarmScheduler.scheduleNext(context)
                         PolicyAlarmScheduler.broadcastRecheck(context)
                         page = AppPage.HOME

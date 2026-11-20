@@ -84,7 +84,9 @@ fun StudyTimerScreen(
     onResumeSession: () -> Unit,
     onOpenFocusAreaSettings: () -> Unit,
     onReview: (String, Boolean) -> Unit,
-    onEndBreak: (String) -> Unit,
+    onStartRest: () -> Unit = {},
+    onSkipRest: () -> Unit = {},
+    onEndBreak: () -> Unit,
     clock: () -> Instant = Instant::now,
 ) {
     var minutes by remember { mutableIntStateOf(60) }
@@ -104,7 +106,6 @@ fun StudyTimerScreen(
     var focusAreaId by remember(pendingReview?.id) { mutableStateOf<String?>(pendingReview?.focusAreaId) }
     var note by remember(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
     var completeTask by remember(pendingReview?.id) { mutableStateOf(false) }
-    var nextTask by remember(session?.id) { mutableStateOf("") }
     LaunchedEffect(session?.id, pendingReview?.id) { selectedTaskId = null }
     var clockTick by remember { mutableIntStateOf(0) }
     val selectedMinutes = minutes
@@ -137,6 +138,15 @@ fun StudyTimerScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             when {
+                pendingReview?.state == StudySessionState.REST_OFFERED -> {
+                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Review saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Would you like to take a ${pendingReview.breakDurationMillis / 60_000} minute rest?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(onClick = onStartRest, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Start rest") }
+                    OutlinedButton(onClick = onSkipRest, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Skip rest") }
+                }
                 pendingReview != null -> {
                     val now = remember(clockTick) { clock() }
                     RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
@@ -168,8 +178,7 @@ fun StudyTimerScreen(
                     val remainingTime = StudyTimerPolicy.breakRemaining(session, now)
                     StatusHero(icon = { Icon(Icons.Filled.PauseCircle, contentDescription = null) }, heading = "Take a break", detail = "Restrictions are paused during your break.")
                     TimerReadout("${remainingTime.toMinutes().toString().padStart(2, '0')}:${(remainingTime.seconds % 60).toString().padStart(2, '0')}", "Break remaining")
-                    OutlinedTextField(nextTask, { nextTask = it }, label = { Text("What will you work on next?") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Button(onClick = { onEndBreak(nextTask.trim()) }, enabled = nextTask.isNotBlank(), modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End break") }
+                    Button(onClick = onEndBreak, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End rest") }
                     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to home") }
                 }
 

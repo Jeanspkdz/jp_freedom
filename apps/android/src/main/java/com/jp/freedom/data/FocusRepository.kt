@@ -127,7 +127,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
     override fun activeStudySession(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
 
-    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
+    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
 
     fun studySessions(): List<StudyTimerSession> = readStudySessions(database.readableDatabase)
 
@@ -159,8 +159,8 @@ class FocusRepository(context: Context) : StudySessionStore {
         if (inserted != -1L) return TaskSaveResult.Saved
         val selected = db.query(
             "study_sessions", arrayOf("id"),
-            "task_id = ? AND state IN (?, ?)",
-            arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
+            "task_id = ? AND state IN (?, ?, ?)",
+            arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
             null, null, null, "1",
         ).use { it.moveToFirst() }
         return if (selected) TaskSaveResult.TaskInUse else TaskSaveResult.AlreadyExists
@@ -176,8 +176,8 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (!exists) return TaskMutationResult.NotFound
             val inUse = db.query(
                 "study_sessions", arrayOf("id"),
-                "task_id = ? AND state IN (?, ?)",
-                arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
+                "task_id = ? AND state IN (?, ?, ?)",
+                arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
                 null, null, null, "1",
             ).use { it.moveToFirst() }
             if (inUse) return TaskMutationResult.TaskInUse
@@ -340,7 +340,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         val db = database.writableDatabase
         db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
         markDirty(db, listOf("studyHistory.${session.id}"))
-        if (session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
+        if (session.state == StudySessionState.REST_OFFERED || session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
             markDirty(db, listOf("pendingStudyReviewSessionId"))
         }
         scheduleSync()
@@ -381,7 +381,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 ).use { it.moveToFirst() }
                 if (!taskIsSelectable) return false
             }
-            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "BREAKING")).use { it.moveToFirst() }
+            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "REST_OFFERED", "BREAKING")).use { it.moveToFirst() }
             if (existing) return false
             saveStudySession(session)
             markDirty(db, listOf("activeStudySession"))
@@ -641,7 +641,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             }
             snapshot.activeStudySession?.let { shared ->
                 val active = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
-                val pendingReview = readStudySession(db, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
+                val pendingReview = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
                 val canReceive = (resolvingCompetingStarts || active == null || active.id == shared.id)
                     && (pendingReview == null || pendingReview.id == shared.id)
                 if (canReceive) {
@@ -792,8 +792,8 @@ class FocusRepository(context: Context) : StudySessionStore {
         phoneReceivedStudySessionId = readReceivedSessionId(db),
         pendingStudyReviewSessionId = readStudySession(
             db,
-            "state = ?",
-            arrayOf(StudySessionState.PENDING_REVIEW.name),
+            "state IN (?, ?)",
+            arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
         )?.id,
         studyHistory = readStudyHistory(db),
         sessionStartCandidates = readSessionStartCandidates(db),
