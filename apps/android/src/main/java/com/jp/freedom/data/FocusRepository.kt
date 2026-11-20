@@ -25,6 +25,7 @@ import com.jp.freedom.domain.SyncFieldConflict
 import com.jp.freedom.domain.Task
 import com.jp.freedom.domain.TaskStatus
 import com.jp.freedom.domain.TaskSaveResult
+import com.jp.freedom.domain.TaskMutationResult
 import com.jp.freedom.sync.SyncScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -146,15 +147,59 @@ class FocusRepository(context: Context) : StudySessionStore {
     fun saveTask(task: Task): TaskSaveResult {
         val title = task.title.trim()
         if (title.isBlank()) return TaskSaveResult.InvalidTitle
-        database.writableDatabase.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
+        val db = database.writableDatabase
+        val inserted = db.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
             put("id", task.id)
             put("title", title)
             put("description", task.description.trim())
             put("status", TaskStatus.OPEN.name)
             put("archived", 0)
             put("created_at", System.currentTimeMillis())
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-        return TaskSaveResult.Saved
+        }, SQLiteDatabase.CONFLICT_IGNORE)
+        if (inserted != -1L) return TaskSaveResult.Saved
+        val selected = db.query(
+            "study_sessions", arrayOf("id"),
+            "task_id = ? AND state IN (?, ?)",
+            arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
+            null, null, null, "1",
+        ).use { it.moveToFirst() }
+        return if (selected) TaskSaveResult.TaskInUse else TaskSaveResult.AlreadyExists
+    }
+
+    fun updateTask(task: Task): TaskMutationResult {
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskMutationResult.InvalidTitle
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.query(TABLE_TASKS, arrayOf("id"), "id = ?", arrayOf(task.id), null, null, null, "1").use { it.moveToFirst() }
+            if (!exists) return TaskMutationResult.NotFound
+            val inUse = db.query(
+                "study_sessions", arrayOf("id"),
+                "task_id = ? AND state IN (?, ?)",
+                arrayOf(task.id, StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
+                null, null, null, "1",
+            ).use { it.moveToFirst() }
+            if (inUse) return TaskMutationResult.TaskInUse
+            val changed = db.update(
+                TABLE_TASKS,
+                ContentValues().apply {
+                    put("title", title)
+                    put("description", task.description.trim())
+                    put("status", task.status.name)
+                    put("archived", if (task.archived) 1 else 0)
+                },
+                "id = ?",
+                arrayOf(task.id),
+            )
+            if (changed == 1) {
+                db.setTransactionSuccessful()
+                return TaskMutationResult.Saved
+            }
+            return TaskMutationResult.NotFound
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(

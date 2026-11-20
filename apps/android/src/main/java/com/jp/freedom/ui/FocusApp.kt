@@ -38,6 +38,7 @@ import com.jp.freedom.domain.InstalledApp
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.Task
 import com.jp.freedom.domain.TaskSaveResult
+import com.jp.freedom.domain.TaskMutationResult
 import com.jp.freedom.domain.StudyTimerController
 import com.jp.freedom.domain.StudyTimerDestination
 import com.jp.freedom.enforcement.BlockedReason
@@ -325,10 +326,19 @@ fun FocusApp(
 
         AppPage.TASKS -> TasksScreen(
             tasks = tasks,
+            sessions = studySessions,
             onBack = { page = AppPage.HOME },
             onCreateTask = { task ->
                 val result = withContext(Dispatchers.IO) { repository.saveTask(task) }
                 if (result == TaskSaveResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result
+            },
+            onUpdateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.updateTask(task) }
+                if (result == TaskMutationResult.Saved) {
                     tasks = withContext(Dispatchers.IO) { repository.tasks() }
                     refreshVersion++
                 }
