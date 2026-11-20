@@ -22,6 +22,10 @@ import com.jp.freedom.domain.StudySessionStore
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.SavedAccessProfile
 import com.jp.freedom.domain.SyncFieldConflict
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
 import com.jp.freedom.sync.SyncScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -123,9 +127,94 @@ class FocusRepository(context: Context) : StudySessionStore {
 
     override fun activeStudySession(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
 
-    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
+    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
 
     fun studySessions(): List<StudyTimerSession> = readStudySessions(database.readableDatabase)
+
+    fun tasks(): List<Task> = database.readableDatabase.query(
+        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
+        null, null, null, null, "created_at ASC",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) add(Task(
+            id = cursor.getString(0),
+            title = cursor.getString(1),
+            description = cursor.getString(2),
+            status = TaskStatus.valueOf(cursor.getString(3)),
+            archived = cursor.getInt(4) != 0,
+        ))
+    } }
+
+    fun saveTask(task: Task): TaskSaveResult {
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskSaveResult.InvalidTitle
+        val db = database.writableDatabase
+        val inserted = db.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
+            put("id", task.id)
+            put("title", title)
+            put("description", task.description.trim())
+            put("status", TaskStatus.OPEN.name)
+            put("archived", 0)
+            put("created_at", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_IGNORE)
+        if (inserted != -1L) return TaskSaveResult.Saved
+        val selected = hasInUseSessionForTask(db, task.id)
+        return if (selected) TaskSaveResult.TaskInUse else TaskSaveResult.AlreadyExists
+    }
+
+    fun updateTask(task: Task): TaskMutationResult {
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskMutationResult.InvalidTitle
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.query(TABLE_TASKS, arrayOf("id"), "id = ?", arrayOf(task.id), null, null, null, "1").use { it.moveToFirst() }
+            if (!exists) return TaskMutationResult.NotFound
+            val inUse = hasInUseSessionForTask(db, task.id)
+            if (inUse) return TaskMutationResult.TaskInUse
+            val changed = db.update(
+                TABLE_TASKS,
+                ContentValues().apply {
+                    put("title", title)
+                    put("description", task.description.trim())
+                    put("status", task.status.name)
+                    put("archived", if (task.archived) 1 else 0)
+                },
+                "id = ?",
+                arrayOf(task.id),
+            )
+            if (changed == 1) {
+                db.setTransactionSuccessful()
+                return TaskMutationResult.Saved
+            }
+            return TaskMutationResult.NotFound
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    override fun completeTask(taskId: String): Boolean {
+        val db = database.writableDatabase
+        val updated = db.update(
+            TABLE_TASKS,
+            ContentValues().apply { put("status", TaskStatus.COMPLETED.name) },
+            "id = ? AND status = ? AND archived = 0",
+            arrayOf(taskId, TaskStatus.OPEN.name),
+        ) == 1
+        return updated
+    }
+
+    private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean = db.query(
+        "study_sessions", arrayOf("id"),
+        "task_id = ? AND state IN (?, ?, ?, ?)",
+        arrayOf(
+            taskId,
+            StudySessionState.ACTIVE.name,
+            StudySessionState.PENDING_REVIEW.name,
+            StudySessionState.REST_OFFERED.name,
+            StudySessionState.BREAKING.name,
+        ),
+        null, null, null, "1",
+    ).use { it.moveToFirst() }
 
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",
@@ -235,6 +324,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun saveStudySession(session: StudyTimerSession) {
         val values = ContentValues().apply {
             put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
             put("access_profile", "ESSENTIALS_ONLY")
             put("profile_id", session.profileId)
             put("profile_name", session.profileName)
@@ -253,7 +343,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         val db = database.writableDatabase
         db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
         markDirty(db, listOf("studyHistory.${session.id}"))
-        if (session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
+        if (session.state == StudySessionState.REST_OFFERED || session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
             markDirty(db, listOf("pendingStudyReviewSessionId"))
         }
         scheduleSync()
@@ -287,7 +377,14 @@ class FocusRepository(context: Context) : StudySessionStore {
         var started = false
         db.beginTransaction()
         try {
-            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "BREAKING")).use { it.moveToFirst() }
+            if (session.taskId != null) {
+                val taskIsSelectable = db.query(
+                    TABLE_TASKS, arrayOf("id"), "id = ? AND status = ? AND archived = 0",
+                    arrayOf(session.taskId, TaskStatus.OPEN.name), null, null, null, "1",
+                ).use { it.moveToFirst() }
+                if (!taskIsSelectable) return false
+            }
+            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "REST_OFFERED", "BREAKING")).use { it.moveToFirst() }
             if (existing) return false
             saveStudySession(session)
             markDirty(db, listOf("activeStudySession"))
@@ -333,6 +430,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
                 taskName = cursor.getString(cursor.getColumnIndexOrThrow("task_name")),
                 durationMillis = cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")),
+                taskId = cursor.getColumnIndexOrThrow("task_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
                 profileId = cursor.getColumnIndexOrThrow("profile_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
                 profileName = cursor.getString(cursor.getColumnIndexOrThrow("profile_name")),
                 allowedPackages = cursor.getColumnIndexOrThrow("allowed_packages").let { if (cursor.isNull(it)) null else jsonPackages(cursor.getString(it)) },
@@ -546,7 +644,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             }
             snapshot.activeStudySession?.let { shared ->
                 val active = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
-                val pendingReview = readStudySession(db, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
+                val pendingReview = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
                 val canReceive = (resolvingCompetingStarts || active == null || active.id == shared.id)
                     && (pendingReview == null || pendingReview.id == shared.id)
                 if (canReceive) {
@@ -653,6 +751,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                     item.optString("profileId").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("profileName", "Essentials only"),
                     item.optJSONArray("allowedPackages")?.let { packages -> (0 until packages.length()).map(packages::getString).toSet() },
+                    item.optString("taskId").takeIf { it.isNotBlank() && it != "null" },
                 ))
             }
         }
@@ -665,6 +764,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 put("endsAt", item.endsAt.toString()); put("accessProfile", item.accessProfile.name)
                 put("profileId", item.profileId ?: JSONObject.NULL)
                 put("profileName", item.profileName)
+                put("taskId", item.taskId ?: JSONObject.NULL)
                 item.allowedPackages?.let { put("allowedPackages", JSONArray(it.sorted())) }
             }) }
         }
@@ -683,6 +783,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             SharedStudySession(
                 id = session.id,
                 taskName = session.taskName,
+                taskId = session.taskId,
                 startedAt = session.startedAt,
                 endsAt = session.startedAt.plusMillis(session.durationMillis),
                 accessProfile = session.accessProfile,
@@ -694,8 +795,8 @@ class FocusRepository(context: Context) : StudySessionStore {
         phoneReceivedStudySessionId = readReceivedSessionId(db),
         pendingStudyReviewSessionId = readStudySession(
             db,
-            "state = ?",
-            arrayOf(StudySessionState.PENDING_REVIEW.name),
+            "state IN (?, ?)",
+            arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
         )?.id,
         studyHistory = readStudyHistory(db),
         sessionStartCandidates = readSessionStartCandidates(db),
@@ -806,6 +907,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     private fun saveSessionRow(db: SQLiteDatabase, session: StudyTimerSession) {
         val values = ContentValues().apply {
             put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
             put("access_profile", session.accessProfile.name); put("started_at", session.startedAt.toEpochMilli())
             put("profile_id", session.profileId)
             put("profile_name", session.profileName)
@@ -837,6 +939,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             createAccessProfileTable(db)
             createFocusAreaTable(db)
             createAllowedAppsListTable(db)
+            createTaskTable(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -931,6 +1034,15 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 20) migrateFocusAreaTable(db)
             if (oldVersion < 21) createFocusAreaTable(db)
             if (oldVersion < 22) migrateAllowedAppsLists(db)
+            if (oldVersion < 23) createTaskTable(db)
+            if (oldVersion < 24) addColumnIfMissing(db, "study_sessions", "task_id", "TEXT")
+        }
+
+        private fun createTaskTable(db: SQLiteDatabase) {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_TASKS (
+                id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+            )""")
         }
 
         private fun migrateFocusAreaTable(db: SQLiteDatabase) {
@@ -998,7 +1110,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         private fun createStudySessionTable(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE IF NOT EXISTS study_sessions (
-                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, duration_ms INTEGER NOT NULL,
+                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, task_id TEXT, duration_ms INTEGER NOT NULL,
                 access_profile TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
                 actual_ms INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
                 completion_status TEXT, note TEXT NOT NULL DEFAULT '', remaining TEXT NOT NULL DEFAULT '',
@@ -1129,7 +1241,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 22
+            private const val DATABASE_VERSION = 24
         }
     }
 
@@ -1138,6 +1250,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         const val TABLE_SETTINGS = "focus_settings"
         const val TABLE_DESKTOP_DOMAINS = "desktop_blocked_domains"
         const val TABLE_ALLOWED_APPS_LISTS = "allowed_apps_lists"
+        const val TABLE_TASKS = "tasks"
         const val TABLE_SYNC_STATE = "sync_state"
         const val TABLE_SYNC_CHANGES = "sync_changes"
         const val COLUMN_ID = "id"

@@ -7,13 +7,14 @@ import java.time.ZoneId
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
-enum class StudySessionState { ACTIVE, PENDING_REVIEW, BREAKING, REVIEWED }
+enum class StudySessionState { ACTIVE, PENDING_REVIEW, REST_OFFERED, BREAKING, REVIEWED }
 enum class SessionOutcome { FINISHED, NOT_FINISHED }
 
 data class StudyTimerSession(
     val id: String,
     val taskName: String,
     val durationMillis: Long,
+    val taskId: String? = null,
     val allowedAppsListId: String = AllowedAppsList.ESSENTIALS_ID,
     val allowedAppsListName: String = "Essentials",
     val allowedAppPackages: Set<String> = emptySet(),
@@ -103,6 +104,7 @@ object StudyTimerPolicy {
             StudyTimerSession(
                 id = session.id,
                 taskName = session.taskName,
+                taskId = session.taskId,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,
@@ -117,6 +119,7 @@ object StudyTimerPolicy {
             StudyTimerSession(
                 id = session.id,
                 taskName = session.taskName,
+                taskId = session.taskId,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,

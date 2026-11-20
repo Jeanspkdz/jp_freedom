@@ -51,6 +51,7 @@ data class SharedStudySession(
     val profileId: String? = null,
     val profileName: String = "Essentials only",
     val allowedPackages: Set<String>? = null,
+    val taskId: String? = null,
 )
 
 data class SnapshotMergeResult(

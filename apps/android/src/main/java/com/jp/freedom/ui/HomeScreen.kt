@@ -52,6 +52,7 @@ fun HomeScreen(
     settings: FocusSettings,
     accessibilityEnabled: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenTasks: () -> Unit,
     onOpenStudyTimer: () -> Unit,
     onOpenDailyReview: () -> Unit,
 ) {
@@ -117,6 +118,7 @@ fun HomeScreen(
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
             TextButton(onClick = onOpenDailyReview, modifier = Modifier.align(Alignment.End)) { Text("Review day") }
+            TextButton(onClick = onOpenTasks, modifier = Modifier.align(Alignment.End)) { Text("Tasks") }
             if (!accessibilityEnabled) {
                 Text("Enable accessibility in Settings to block distracting apps during a session.", style = MaterialTheme.typography.bodyMedium)
             }

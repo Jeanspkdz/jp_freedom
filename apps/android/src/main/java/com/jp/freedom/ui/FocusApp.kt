@@ -36,6 +36,10 @@ import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.InstalledApp
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
+import com.jp.freedom.tasks.ui.TasksScreen
 import com.jp.freedom.domain.StudyTimerController
 import com.jp.freedom.domain.StudyTimerDestination
 import com.jp.freedom.enforcement.BlockedReason
@@ -66,7 +70,15 @@ private enum class AppPage {
     STUDY_TIMER,
     SESSION_REVIEW,
     DAILY_REVIEW,
+    TASKS,
 }
+
+private data class TimerStartRequest(
+    val duration: Duration,
+    val allowedAppsList: AllowedAppsList,
+    val focusAreaId: String?,
+    val task: Task?,
+)
 
 @Composable
 fun FocusApp(
@@ -99,6 +111,7 @@ fun FocusApp(
     var pendingReview by remember { mutableStateOf<StudyTimerSession?>(null) }
     var studySessions by remember { mutableStateOf(emptyList<StudyTimerSession>()) }
     var focusAreas by remember { mutableStateOf(emptyList<FocusArea>()) }
+    var tasks by remember { mutableStateOf(emptyList<Task>()) }
     var allowedAppsLists by remember { mutableStateOf(emptyList<AllowedAppsList>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }
     var selectedAllowedAppsList by remember { mutableStateOf(AllowedAppsList.ESSENTIALS) }
@@ -107,10 +120,10 @@ fun FocusApp(
     var dailyReviewDate by remember { mutableStateOf(requestedDailyReviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()) }
     var dailyReviewReminderTime by remember { mutableStateOf(com.jp.freedom.enforcement.DailyReviewReminder.time(context).toString()) }
     val studyTimerController = remember(repository) { StudyTimerController(repository) }
-    var queuedTimerStart by remember { mutableStateOf<Triple<Duration, AllowedAppsList, String?>?>(null) }
-    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?) {
+    var queuedTimerStart by remember { mutableStateOf<TimerStartRequest?>(null) }
+    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, task: Task?) {
         scope.launch {
-            val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId) }
+            val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
             if (started != null) {
                 com.jp.freedom.enforcement.StudySessionNotifier.showActive(context, started)
                 PolicyAlarmScheduler.scheduleNext(context)
@@ -126,14 +139,14 @@ fun FocusApp(
     var notificationPermissionDenied by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationPermissionDenied = !granted
-        if (granted) queuedTimerStart?.let { (duration, list, focusAreaId) -> persistTimerStart(duration, list, focusAreaId) }
+        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.task) }
         queuedTimerStart = null
     }
-    val startTimer: (Duration, AllowedAppsList, String?) -> Unit = { duration, allowedAppsList, focusAreaId ->
+    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = { duration, allowedAppsList, focusAreaId, task ->
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            queuedTimerStart = Triple(duration, allowedAppsList, focusAreaId)
+            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, task)
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else persistTimerStart(duration, allowedAppsList, focusAreaId)
+        } else persistTimerStart(duration, allowedAppsList, focusAreaId, task)
     }
     val notificationsAllowed = (Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
@@ -164,6 +177,7 @@ fun FocusApp(
 
     LaunchedEffect(dayOffset, activityResumeVersion, refreshVersion, page) {
         while (isActive) {
+            val wasResting = studySession?.state == com.jp.freedom.domain.StudySessionState.BREAKING
             val snapshot = withContext(Dispatchers.IO) {
                 val settings = repository.settings()
                 val domains = repository.desktopBlockedDomains()
@@ -175,6 +189,7 @@ fun FocusApp(
                     PolicyAlarmScheduler.broadcastRecheck(context)
                 }
                 if (studyTimerController.finishBreakIfDue() != null) {
+                    com.jp.freedom.enforcement.StudySessionNotifier.showRestFinished(context)
                     PolicyAlarmScheduler.scheduleNext(context)
                     PolicyAlarmScheduler.broadcastRecheck(context)
                 }
@@ -199,6 +214,7 @@ fun FocusApp(
             pendingReview = snapshot.pendingReview
             studySessions = snapshot.studySessions
             focusAreas = snapshot.focusAreas
+            if (wasResting && snapshot.studySession == null) page = AppPage.HOME
             stateLoaded = true
             delay(if (studySession != null || page == AppPage.STUDY_TIMER) 1_000 else if (page == AppPage.SETTINGS) 1_500 else 60_000)
         }
@@ -217,6 +233,10 @@ fun FocusApp(
                 loaded.second.none { it.id == selectedAllowedAppsList.id }
             ) selectedAllowedAppsList = AllowedAppsList.ESSENTIALS
         }
+    }
+
+    LaunchedEffect(page, refreshVersion) {
+        if (page == AppPage.TASKS || page == AppPage.STUDY_TIMER) tasks = withContext(Dispatchers.IO) { repository.tasks() }
     }
 
     LaunchedEffect(blockedRequestVersion, initialBlockedReason) {
@@ -261,7 +281,7 @@ fun FocusApp(
 
     BackHandler(enabled = page != AppPage.HOME) {
         page = when (page) {
-            AppPage.SETTINGS, AppPage.BLOCKED, AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW, AppPage.DAILY_REVIEW -> AppPage.HOME
+            AppPage.SETTINGS, AppPage.BLOCKED, AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW, AppPage.DAILY_REVIEW, AppPage.TASKS -> AppPage.HOME
             AppPage.ALLOWED_APPS_LISTS -> allowedAppsListsReturnPage
             AppPage.ALLOWED_APPS_LIST_EDITOR -> AppPage.ALLOWED_APPS_LISTS
             AppPage.HOME -> AppPage.HOME
@@ -300,11 +320,34 @@ fun FocusApp(
             settings = focusSettings,
             accessibilityEnabled = accessibilityEnabled,
             onOpenSettings = { page = AppPage.SETTINGS },
+            onOpenTasks = { page = AppPage.TASKS },
             onOpenStudyTimer = {
                 if (studySession == null && pendingReview == null) selectedAllowedAppsList = AllowedAppsList.ESSENTIALS
                 page = if (pendingReview != null) AppPage.SESSION_REVIEW else AppPage.STUDY_TIMER
             },
             onOpenDailyReview = { page = AppPage.DAILY_REVIEW },
+        )
+
+        AppPage.TASKS -> TasksScreen(
+            tasks = tasks,
+            sessions = studySessions,
+            onBack = { page = AppPage.HOME },
+            onCreateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.saveTask(task) }
+                if (result == TaskSaveResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result
+            },
+            onUpdateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.updateTask(task) }
+                if (result == TaskMutationResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result
+            },
         )
 
         AppPage.SETTINGS -> SettingsScreen(
@@ -464,10 +507,19 @@ fun FocusApp(
             session = studySession,
             pendingReview = pendingReview,
             focusAreas = focusAreas,
+            tasks = tasks,
             notificationPermissionDenied = notificationPermissionDenied,
             selectedAllowedAppsList = selectedAllowedAppsList,
             onBack = { page = AppPage.HOME },
             onStart = startTimer,
+            onCreateTask = { task ->
+                val result = withContext(Dispatchers.IO) { repository.saveTask(task) }
+                if (result == TaskSaveResult.Saved) {
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
+                    refreshVersion++
+                }
+                result == TaskSaveResult.Saved
+            },
             onOpenAllowedAppsLists = {
                 allowedAppsListsReturnPage = AppPage.STUDY_TIMER
                 page = AppPage.ALLOWED_APPS_LISTS
@@ -499,25 +551,54 @@ fun FocusApp(
                     }
                 }
             },
-            onReview = { task, status, note, remaining ->
+            onReview = { note, completeTask ->
                 scope.launch {
                     val reviewed = withContext(Dispatchers.IO) {
-                        studyTimerController.review(task, status, note, remaining, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
+                        studyTimerController.review(note, completeTask, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
                     }
+                    tasks = withContext(Dispatchers.IO) { repository.tasks() }
                     com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)
-                    pendingReview = null
-                    studySession = reviewed
-                    page = AppPage.STUDY_TIMER
+                    pendingReview = reviewed
+                    studySession = null
+                    page = AppPage.SESSION_REVIEW
                     PolicyAlarmScheduler.scheduleNext(context)
                     PolicyAlarmScheduler.broadcastRecheck(context)
                     refreshVersion++
                 }
             },
-            onEndBreak = { nextTask ->
+            onStartRest = {
                 scope.launch {
-                    val ended = withContext(Dispatchers.IO) { studyTimerController.endBreak(nextTask) }
+                    val rest = withContext(Dispatchers.IO) { studyTimerController.startRest() }
+                    if (rest != null) {
+                        pendingReview = null
+                        studySession = rest
+                        com.jp.freedom.enforcement.StudySessionNotifier.showRest(context, rest)
+                        page = AppPage.STUDY_TIMER
+                        PolicyAlarmScheduler.scheduleNext(context)
+                        PolicyAlarmScheduler.broadcastRecheck(context)
+                        refreshVersion++
+                    }
+                }
+            },
+            onSkipRest = {
+                scope.launch {
+                    val skipped = withContext(Dispatchers.IO) { studyTimerController.skipRest() }
+                    if (skipped != null) {
+                        pendingReview = null
+                        studySession = null
+                        page = AppPage.HOME
+                        PolicyAlarmScheduler.scheduleNext(context)
+                        PolicyAlarmScheduler.broadcastRecheck(context)
+                        refreshVersion++
+                    }
+                }
+            },
+            onEndBreak = {
+                scope.launch {
+                    val ended = withContext(Dispatchers.IO) { studyTimerController.endBreak() }
                     if (ended != null) {
                         studySession = null
+                        com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)
                         PolicyAlarmScheduler.scheduleNext(context)
                         PolicyAlarmScheduler.broadcastRecheck(context)
                         page = AppPage.HOME

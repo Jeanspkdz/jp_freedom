@@ -46,6 +46,7 @@ object SyncSnapshotCodec {
             JSONObject().apply {
                 put("id", session.id)
                 put("taskName", session.taskName)
+                put("taskId", session.taskId ?: JSONObject.NULL)
                 put("startedAt", session.startedAt.toString())
                 put("endsAt", session.endsAt.toString())
                 put("accessProfile", session.accessProfile.name)
@@ -59,6 +60,7 @@ object SyncSnapshotCodec {
                 put(JSONObject().apply {
                     put("id", session.id)
                     put("taskName", session.taskName)
+                    put("taskId", session.taskId ?: JSONObject.NULL)
                     put("startedAt", session.startedAt.toString())
                     put("endsAt", session.endsAt.toString())
                     put("accessProfile", session.accessProfile.name)
@@ -84,6 +86,7 @@ object SyncSnapshotCodec {
                 put(JSONObject().apply {
                     put("id", session.id)
                     put("taskName", session.taskName)
+                    put("taskId", session.taskId ?: JSONObject.NULL)
                     put("durationMillis", session.durationMillis)
                     put("accessProfile", session.accessProfile.name)
                     put("profileId", session.profileId ?: JSONObject.NULL)
@@ -137,6 +140,7 @@ object SyncSnapshotCodec {
             SharedStudySession(
                 id = it.getString("id"),
                 taskName = it.getString("taskName"),
+                taskId = it.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                 startedAt = Instant.parse(it.getString("startedAt")),
                 endsAt = Instant.parse(it.getString("endsAt")),
                 accessProfile = AccessProfile.valueOf(it.getString("accessProfile")),
@@ -152,6 +156,7 @@ object SyncSnapshotCodec {
                 add(SharedStudySession(
                     id = item.getString("id"),
                     taskName = item.getString("taskName"),
+                    taskId = item.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                     startedAt = Instant.parse(item.getString("startedAt")),
                     endsAt = Instant.parse(item.getString("endsAt")),
                     accessProfile = AccessProfile.valueOf(item.getString("accessProfile")),
@@ -183,6 +188,7 @@ object SyncSnapshotCodec {
                 add(StudyTimerSession(
                     id = entry.getString("id"),
                     taskName = entry.optString("taskName"),
+                    taskId = entry.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                     durationMillis = entry.optLong("durationMillis"),
                     accessProfile = AccessProfile.valueOf(entry.getString("accessProfile")),
                     profileId = entry.optString("profileId").takeIf { id -> id.isNotBlank() && id != "null" },
