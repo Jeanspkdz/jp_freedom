@@ -202,6 +202,17 @@ class FocusRepository(context: Context) : StudySessionStore {
         }
     }
 
+    override fun completeTask(taskId: String): Boolean {
+        val db = database.writableDatabase
+        val updated = db.update(
+            TABLE_TASKS,
+            ContentValues().apply { put("status", TaskStatus.COMPLETED.name) },
+            "id = ? AND status = ? AND archived = 0",
+            arrayOf(taskId, TaskStatus.OPEN.name),
+        ) == 1
+        return updated
+    }
+
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",
     ).use { cursor -> buildList {

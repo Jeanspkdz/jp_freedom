@@ -1,6 +1,7 @@
 package com.jp.freedom.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +31,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,7 +92,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = { continued = true },
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -97,6 +100,68 @@ class StudyTimerFlowTest {
 
         compose.onNodeWithText("Continue session").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(continued) }
+    }
+
+    @Test
+    fun postTimerReviewShowsTheFixedTaskAndAllowsEmptyNotesWithExplicitCompletion() {
+        val pending = session(StudySessionState.PENDING_REVIEW).copy(taskId = "task-1", taskName = "Read chapter four")
+        var reviewedNote: String? = null
+        var completed = false
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = pending,
+                    focusAreas = emptyList(),
+                    tasks = listOf(Task(id = "task-1", title = "Read chapter four")),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {}, onStart = { _, _, _, _ -> }, onCreateTask = { true },
+                    onOpenAllowedAppsLists = {}, onStop = {}, onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { note, completeTask -> reviewedNote = note; completed = completeTask },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Read chapter four").assertIsDisplayed()
+        compose.onNodeWithText("Activity").assertDoesNotExist()
+        compose.onNodeWithText("Finished").assertDoesNotExist()
+        compose.onNodeWithText("Not finished").assertDoesNotExist()
+        compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals("", reviewedNote); assertFalse(completed) }
+
+        compose.onNodeWithText("Mark task complete").performScrollTo().performClick()
+        compose.onNodeWithText("Save review").performClick()
+        compose.runOnIdle { assertEquals("", reviewedNote); assertTrue(completed) }
+    }
+
+    @Test
+    fun noTaskReviewCanBeSavedAndDailyHistoryKeepsDurationAndNotes() {
+        val pending = session(StudySessionState.PENDING_REVIEW).copy(taskName = "", taskId = null, actualMillis = 7 * 60_000L, note = "Unplanned reading")
+        var reviewed = false
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null, pendingReview = pending, focusAreas = emptyList(), tasks = emptyList(),
+                    notificationPermissionDenied = false, selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {}, onStart = { _, _, _, _ -> }, onCreateTask = { true },
+                    onOpenAllowedAppsLists = {}, onStop = {}, onResumeSession = {}, onOpenFocusAreaSettings = {},
+                    onReview = { _, _ -> reviewed = true }, onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertTrue(reviewed) }
+        val history = com.jp.freedom.domain.StudyTimerPolicy.dailyReview(
+            LocalDate.now(), java.time.ZoneId.systemDefault(), 180, listOf(pending.copy(state = StudySessionState.REVIEWED)),
+        )
+        compose.setContent { FocusTheme { DailyReviewScreen(history, onBack = {}, onResolveImportConflict = { _, _ -> }) } }
+        compose.onNodeWithText("No task").assertIsDisplayed()
+        compose.onNodeWithText("Recorded · 7 min").assertIsDisplayed()
+        compose.onNodeWithText("Note: Unplanned reading").assertIsDisplayed()
     }
 
     @Test
@@ -118,7 +183,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -151,7 +216,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -193,7 +258,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -233,7 +298,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -268,7 +333,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                     clock = { testNow },
                 )
@@ -300,7 +365,7 @@ class StudyTimerFlowTest {
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
