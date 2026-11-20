@@ -10,6 +10,7 @@ interface StudySessionStore {
     fun saveStudySession(session: StudyTimerSession)
     fun startStudySession(session: StudyTimerSession): Boolean
     fun finishStudySession(session: StudyTimerSession): Boolean
+    fun completeTask(taskId: String): Boolean = false
 }
 
 enum class StudyTimerDestination { PLANNER, TIMER, REVIEW, BREAK }
@@ -90,10 +91,14 @@ class StudyTimerController(
             ).also(store::saveStudySession)
         }
 
-    fun review(taskName: String, status: CompletionStatus, note: String, remaining: String = "", breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
-        store.pendingStudyReview()?.let {
-            StudyTimerPolicy.review(it, taskName, status, note, remaining).copy(
-                outcome = if (status == CompletionStatus.FINISHED) SessionOutcome.FINISHED else SessionOutcome.NOT_FINISHED,
+    fun review(note: String, completeTask: Boolean, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
+        store.pendingStudyReview()?.let { pending ->
+            if (completeTask) pending.taskId?.let(store::completeTask)
+            pending.copy(
+                note = note.trim(),
+                completionStatus = null,
+                outcome = null,
+                remaining = "",
                 state = StudySessionState.BREAKING,
                 breakStartedAt = Instant.now(clock),
                 breakDurationMillis = breakDuration.toMillis(),

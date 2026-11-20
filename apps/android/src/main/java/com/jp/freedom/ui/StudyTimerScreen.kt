@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -58,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jp.freedom.domain.AllowedAppsList
 import com.jp.freedom.domain.FocusArea
-import com.jp.freedom.domain.CompletionStatus
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.StudyTimerSession
@@ -83,7 +83,7 @@ fun StudyTimerScreen(
     onOpenAllowedAppsLists: () -> Unit, onStop: () -> Unit,
     onResumeSession: () -> Unit,
     onOpenFocusAreaSettings: () -> Unit,
-    onReview: (String, CompletionStatus, String, String) -> Unit,
+    onReview: (String, Boolean) -> Unit,
     onEndBreak: (String) -> Unit,
     clock: () -> Instant = Instant::now,
 ) {
@@ -102,10 +102,8 @@ fun StudyTimerScreen(
     val availableTasks = (tasks + createdTasks).distinctBy(Task::id).filter { it.status == TaskStatus.OPEN && !it.archived }
     val selectedTask = availableTasks.firstOrNull { it.id == selectedTaskId }
     var focusAreaId by remember(pendingReview?.id) { mutableStateOf<String?>(pendingReview?.focusAreaId) }
-    var task by remember(pendingReview?.id) { mutableStateOf(pendingReview?.taskName.orEmpty()) }
     var note by remember(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
-    var remaining by remember(pendingReview?.id) { mutableStateOf(pendingReview?.remaining.orEmpty()) }
-    var status by remember(pendingReview?.id) { mutableStateOf<CompletionStatus?>(pendingReview?.completionStatus) }
+    var completeTask by remember(pendingReview?.id) { mutableStateOf(false) }
     var nextTask by remember(session?.id) { mutableStateOf("") }
     LaunchedEffect(session?.id, pendingReview?.id) { selectedTaskId = null }
     var clockTick by remember { mutableIntStateOf(0) }
@@ -144,33 +142,17 @@ fun StudyTimerScreen(
                     RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Session complete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("You studied ${pendingReview.actualMillis / 60_000} min. Save how it went to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("You studied ${pendingReview.actualMillis / 60_000} min. Add optional notes to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OutlinedTextField(task, { task = it }, label = { Text("Activity") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Text("How did it go?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    CompletionStatus.values().filter { it != CompletionStatus.NOT_STARTED }.forEach { option ->
-                        val selected = status == option
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { status = option },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(if (selected) Icons.Filled.CheckCircle else Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(when (option) {
-                                    CompletionStatus.FINISHED -> "Finished"
-                                    CompletionStatus.PARTLY_DONE -> "Partly done"
-                                    CompletionStatus.NOT_DONE -> "Not done"
-                                    CompletionStatus.NOT_STARTED -> "Not started"
-                                }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
+                    Text(pendingReview.taskName.ifBlank { "No task" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (pendingReview.taskId != null) {
+                        Row(Modifier.fillMaxWidth().clickable { completeTask = !completeTask }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = completeTask, onCheckedChange = { completeTask = it })
+                            Text("Mark task complete")
                         }
                     }
                     OutlinedTextField(note, { note = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    OutlinedTextField(remaining, { remaining = it }, label = { Text("Remaining work (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    Button(onClick = { status?.let { onReview(task.trim(), it, note, remaining) } }, enabled = task.isNotBlank() && status != null, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save review") }
+                    Button(onClick = { onReview(note, completeTask) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save review") }
                     if (!StudyTimerPolicy.remaining(pendingReview, now).isZero) {
                         OutlinedButton(onClick = onResumeSession, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)

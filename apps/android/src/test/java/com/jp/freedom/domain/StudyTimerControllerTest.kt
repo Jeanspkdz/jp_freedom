@@ -46,6 +46,34 @@ class StudyTimerControllerTest {
         assertEquals(5L, review.actualMinutes)
     }
 
+    @Test fun reviewKeepsTheSelectedTaskFixedAndCompletesOnlyThatTaskWhenRequested() {
+        val store = MemorySessionStore()
+        val controller = controller(store, "2026-11-10T12:00:00Z")
+        controller.start(Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, task = Task(id = "task-1", title = "Read"))
+        controller.stop()
+
+        val reviewed = controller.review(note = "", completeTask = true)
+
+        assertEquals("task-1", reviewed?.taskId)
+        assertEquals("Read", reviewed?.taskName)
+        assertEquals("", reviewed?.note)
+        assertEquals(listOf("task-1"), store.completedTaskIds)
+    }
+
+    @Test fun aNoTaskReviewCanBeSavedWithEmptyNotesWithoutCompletingAnyTask() {
+        val store = MemorySessionStore()
+        val controller = controller(store, "2026-11-10T12:00:00Z")
+        controller.start(Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS)
+        controller.stop()
+
+        val reviewed = controller.review(note = "", completeTask = true)
+
+        assertNull(reviewed?.taskId)
+        assertEquals("", reviewed?.taskName)
+        assertEquals("", reviewed?.note)
+        assertTrue(store.completedTaskIds.isEmpty())
+    }
+
     @Test fun activeSessionLocksItsSavedProfileUntilItEnds() {
         val store = MemorySessionStore()
         val controller = controller(store, "2026-11-10T12:00:00Z")
@@ -70,7 +98,7 @@ class StudyTimerControllerTest {
         assertNull(controller.start(Duration.ofMinutes(30), null as SavedAccessProfile?))
 
         controller.stop()
-        controller.review("Reading", CompletionStatus.FINISHED, "")
+        controller.review(note = "", completeTask = false)
         controller.endBreak("Next task")
         val essentials = controller.start(Duration.ofMinutes(30), null as SavedAccessProfile?)
         assertEquals(null, essentials?.profileId)
@@ -90,7 +118,7 @@ class StudyTimerControllerTest {
         assertFalse(reviewController.canStartAnother())
         assertNull(reviewController.start(Duration.ofMinutes(60), AccessProfile.ESSENTIALS_ONLY))
 
-        assertNotNull(reviewController.review("Read chapter 4", CompletionStatus.PARTLY_DONE, "Good progress", "Exercises"))
+        assertNotNull(reviewController.review(note = "Good progress", completeTask = false))
         assertFalse(reviewController.canStartAnother())
         assertNotNull(reviewController.endBreak("Review exercises"))
         assertTrue(reviewController.canStartAnother())
@@ -103,7 +131,7 @@ class StudyTimerControllerTest {
         val controller = controller(store, "2026-11-10T12:00:00Z")
         controller.start(Duration.ofMinutes(45), AccessProfile.ESSENTIALS_ONLY)
         controller.stop()
-        val reviewed = controller.review("Math", CompletionStatus.FINISHED, "", "", Duration.ofMinutes(15))
+        val reviewed = controller.review(note = "", completeTask = false, breakDuration = Duration.ofMinutes(15))
 
         assertEquals(StudySessionState.BREAKING, reviewed?.state)
         assertFalse(controller.canStartAnother())
@@ -167,6 +195,8 @@ class StudyTimerControllerTest {
 
     private class MemorySessionStore : StudySessionStore {
         private val sessions = mutableListOf<StudyTimerSession>()
+        val completedTaskIds = mutableListOf<String>()
+        override fun completeTask(taskId: String): Boolean { completedTaskIds += taskId; return true }
         override fun activeStudySession() = sessions.lastOrNull { it.state == StudySessionState.ACTIVE || it.state == StudySessionState.BREAKING }
         override fun pendingStudyReview() = sessions.lastOrNull { it.state == StudySessionState.PENDING_REVIEW }
         override fun saveStudySession(session: StudyTimerSession) {

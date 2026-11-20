@@ -32,8 +32,8 @@ fun DailyReviewScreen(review: DailyReview, onBack: () -> Unit, onResolveImportCo
             if (review.sessions.isEmpty()) item { Text("No timer sessions recorded.") }
             items(review.sessions, key = { it.id }) { session ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(session.taskName.ifBlank { "Untitled task" }, style = MaterialTheme.typography.titleSmall)
-                    Text("${session.completionStatus?.label() ?: "Review pending"} · ${session.actualMillis / 60_000} min")
+                    Text(session.taskName.ifBlank { "No task" }, style = MaterialTheme.typography.titleSmall)
+                    Text("${session.completionStatus?.label() ?: "Recorded"} · ${session.actualMillis / 60_000} min")
                     if (session.note.isNotBlank()) Text("Note: ${session.note}")
                     if (session.remaining.isNotBlank()) Text("Remaining: ${session.remaining}")
                     if (session.id.endsWith("-phone-copy")) {
