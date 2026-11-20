@@ -13,6 +13,7 @@ import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.Task
 import com.jp.freedom.domain.TaskSaveResult
+import com.jp.freedom.domain.TaskMutationResult
 import com.jp.freedom.domain.TaskStatus
 import com.jp.freedom.enforcement.DailyReviewReminder
 import com.jp.freedom.enforcement.DailyReviewReminderReceiver
@@ -28,6 +29,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FocusFlowAndroidTest {
+    @Test fun taskHistorySurvivesRenameAndArchiveAndSelectedTasksStayLockedUntilReviewIsSaved() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            val task = Task(id = "essay", title = "Draft essay", description = "Introduction")
+            assertEquals(TaskSaveResult.Saved, repository.saveTask(task))
+            val startedAt = Instant.parse("2026-11-10T12:00:00Z")
+            val session = StudyTimerSession(
+                id = "essay-session", taskName = task.title, taskId = task.id,
+                durationMillis = Duration.ofMinutes(60).toMillis(), startedAt = startedAt,
+                endedAt = startedAt.plusSeconds(900), actualMillis = Duration.ofMinutes(15).toMillis(),
+                state = StudySessionState.ACTIVE, note = "Wrote the outline",
+            )
+            repository.saveStudySession(session)
+
+            assertEquals(TaskSaveResult.TaskInUse, repository.saveTask(task.copy(title = "Overwrite active task")))
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(title = "New title")))
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(archived = true)))
+
+            repository.saveStudySession(session.copy(state = StudySessionState.PENDING_REVIEW))
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(status = TaskStatus.COMPLETED)))
+
+            repository.saveStudySession(session.copy(state = StudySessionState.REVIEWED))
+            val renamed = task.copy(title = "Plan final essay")
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed))
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed.copy(status = TaskStatus.COMPLETED)))
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed.copy(status = TaskStatus.OPEN)))
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed.copy(archived = true)))
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed))
+
+            val reopened = FocusRepository(context)
+            assertEquals(renamed, reopened.tasks().single())
+            val linked = reopened.studySessions().single()
+            assertEquals(task.id, linked.taskId)
+            assertEquals(15 * 60_000L, linked.actualMillis)
+            assertEquals("Wrote the outline", linked.note)
+        } finally {
+            context.deleteDatabase("jp-freedom.db")
+        }
+    }
+
     @Test fun tasksStartOpenAndUnarchivedAndPersistAcrossRepositoryInstances() {
         val context = isolatedContext()
         context.deleteDatabase("jp-freedom.db")

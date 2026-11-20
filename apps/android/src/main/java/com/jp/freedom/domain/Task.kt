@@ -10,4 +10,6 @@ data class Task(
     val archived: Boolean = false,
 )
 
-enum class TaskSaveResult { Saved, InvalidTitle }
+enum class TaskSaveResult { Saved, InvalidTitle, AlreadyExists, TaskInUse }
+
+enum class TaskMutationResult { Saved, InvalidTitle, NotFound, TaskInUse }
