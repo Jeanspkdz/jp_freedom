@@ -146,6 +146,7 @@ fun SettingsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Your study routine", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = onRerunOnboarding, modifier = Modifier.fillMaxWidth()) { Text("Rerun onboarding") }
                 Text(
                     "Set your daily study goal and the break after each session.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -352,7 +353,6 @@ fun SettingsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onRerunOnboarding, modifier = Modifier.fillMaxWidth()) { Text("Rerun onboarding") }
                 SectionHeading("05", "Focus areas")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
