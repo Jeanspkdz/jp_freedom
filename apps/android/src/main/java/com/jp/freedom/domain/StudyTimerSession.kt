@@ -7,20 +7,22 @@ import java.time.ZoneId
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
-enum class StudySessionState { ACTIVE, PENDING_REVIEW, BREAKING, REVIEWED }
+enum class StudySessionState { ACTIVE, PENDING_REVIEW, REST_OFFERED, BREAKING, REVIEWED }
 enum class SessionOutcome { FINISHED, NOT_FINISHED }
 
 data class StudyTimerSession(
     val id: String,
     val taskName: String,
     val durationMillis: Long,
-    val allowedAppsListId: String,
-    val allowedAppsListName: String,
-    val allowedAppPackages: Set<String>,
+    val taskId: String? = null,
+    val allowedAppsListId: String = AllowedAppsList.ESSENTIALS_ID,
+    val allowedAppsListName: String = "Essentials",
+    val allowedAppPackages: Set<String> = emptySet(),
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val actualMillis: Long = 0,
     val state: StudySessionState = StudySessionState.ACTIVE,
+    val completionStatus: CompletionStatus? = null,
     val focusAreaId: String? = null,
     val outcome: SessionOutcome? = null,
     val note: String = "",
@@ -28,6 +30,10 @@ data class StudyTimerSession(
     val breakStartedAt: Instant? = null,
     val breakDurationMillis: Long = 0,
     val nextTask: String = "",
+    val profileId: String? = null,
+    val profileName: String = "Essentials only",
+    val allowedPackages: Set<String>? = null,
+    val accessProfile: AccessProfile = AccessProfile.ESSENTIALS_ONLY,
 ) {
     companion object {
         fun start(taskName: String, duration: Duration, allowedAppsList: AllowedAppsList, now: Instant) =
@@ -40,6 +46,10 @@ data class StudyTimerSession(
                 allowedAppPackages = allowedAppsList.packageNames,
                 startedAt = now,
             )
+
+        fun start(taskName: String, duration: Duration, profile: AccessProfile, now: Instant) =
+            start(taskName, duration, AllowedAppsList.fromLegacyAccessProfile(profile.name), now)
+                .copy(accessProfile = profile)
     }
 }
 
@@ -54,6 +64,16 @@ object StudyTimerPolicy {
 
     fun stop(session: StudyTimerSession, now: Instant): StudyTimerSession = finish(session, now)
 
+    fun stopForSharedReview(
+        session: StudyTimerSession,
+        pendingStudyReviewSessionId: String?,
+        now: Instant,
+    ): StudyTimerSession? = if (session.state == StudySessionState.ACTIVE && session.id == pendingStudyReviewSessionId) {
+        finish(session, now)
+    } else {
+        null
+    }
+
     fun breakRemaining(session: StudyTimerSession, now: Instant): Duration {
         val startedAt = session.breakStartedAt ?: return Duration.ZERO
         return Duration.ofMillis((session.breakDurationMillis - Duration.between(startedAt, now).toMillis()).coerceAtLeast(0))
@@ -63,22 +83,68 @@ object StudyTimerPolicy {
         if (session.state == StudySessionState.BREAKING && breakRemaining(session, now).isZero) session.copy(state = StudySessionState.REVIEWED) else null
 
     fun review(session: StudyTimerSession, taskName: String, outcome: SessionOutcome, note: String) =
-        session.copy(taskName = taskName.trim(), outcome = outcome, note = note, remaining = "", state = StudySessionState.REVIEWED)
+        session.copy(
+            taskName = taskName.trim(),
+            outcome = outcome,
+            completionStatus = if (outcome == SessionOutcome.FINISHED) CompletionStatus.FINISHED else CompletionStatus.NOT_DONE,
+            note = note,
+            remaining = "",
+            state = StudySessionState.REVIEWED,
+        )
+
+    fun review(session: StudyTimerSession, taskName: String, status: CompletionStatus, note: String, remaining: String = "") =
+        session.copy(taskName = taskName.trim(), completionStatus = status, note = note, remaining = remaining, state = StudySessionState.REVIEWED)
 
     fun canStartAnother(session: StudyTimerSession?): Boolean = session == null || session.state == StudySessionState.REVIEWED
+
+    fun receiveSharedSession(session: SharedStudySession, now: Instant): StudyTimerSession {
+        val durationMillis = Duration.between(session.startedAt, session.endsAt).toMillis()
+        require(durationMillis > 0) { "A shared session must end after it starts." }
+        return if (session.endsAt <= now) {
+            StudyTimerSession(
+                id = session.id,
+                taskName = session.taskName,
+                taskId = session.taskId,
+                durationMillis = durationMillis,
+                accessProfile = session.accessProfile,
+                profileId = session.profileId,
+                profileName = session.profileName,
+                allowedPackages = session.allowedPackages,
+                startedAt = session.startedAt,
+                endedAt = session.endsAt,
+                actualMillis = durationMillis,
+                state = StudySessionState.PENDING_REVIEW,
+            )
+        } else {
+            StudyTimerSession(
+                id = session.id,
+                taskName = session.taskName,
+                taskId = session.taskId,
+                durationMillis = durationMillis,
+                accessProfile = session.accessProfile,
+                profileId = session.profileId,
+                profileName = session.profileName,
+                allowedPackages = session.allowedPackages,
+                startedAt = session.startedAt,
+            )
+        }
+    }
 
     fun dailyReview(
         date: LocalDate,
         zone: ZoneId,
         targetMinutes: Int,
         sessions: List<StudyTimerSession>,
-        blocks: List<PlannedBlock>,
         now: Instant = Instant.now(),
         focusAreas: List<FocusArea> = emptyList(),
     ): DailyReview {
         val todaysSessions = sessions.filter { it.startedAt.atZone(zone).toLocalDate() == date }.sortedBy { it.startedAt }
+        val countedSessions = todaysSessions
+            .groupBy { it.id.removeSuffix("-phone-copy") }
+            .values
+            .map { versions -> versions.firstOrNull { !it.id.endsWith("-phone-copy") } ?: versions.first() }
         val areaNames = focusAreas.associate { it.id to it.name }
-        val focusAreaMinutes = todaysSessions
+        val recordedAreaMinutes = countedSessions
             .groupBy { session -> session.focusAreaId?.takeIf(areaNames::containsKey) }
             .mapNotNull { (areaId, groupedSessions) ->
                 val minutes = groupedSessions.sumOf { it.actualStudyMinutes(now) }
@@ -86,12 +152,15 @@ object StudyTimerPolicy {
                 FocusAreaMinutes(areaId, areaId?.let(areaNames::get) ?: "Unassigned", minutes)
             }
             .sortedWith(compareBy<FocusAreaMinutes> { it.focusAreaId == null }.thenBy { it.name })
+        val focusAreaMinutes = focusAreas.map { area ->
+            recordedAreaMinutes.firstOrNull { it.focusAreaId == area.id }
+                ?: FocusAreaMinutes(area.id, area.name, 0L)
+        } + recordedAreaMinutes.filter { it.focusAreaId == null }
         return DailyReview(
             date = date,
             sessions = todaysSessions,
-            actualMinutes = todaysSessions.sumOf { it.actualStudyMinutes(now) },
+            actualMinutes = countedSessions.sumOf { it.actualStudyMinutes(now) },
             targetMinutes = targetMinutes,
-            plannedBlocks = blocks.filter { it.date == date }.sortedBy { it.startTime },
             focusAreaMinutes = focusAreaMinutes,
         )
     }
@@ -131,6 +200,5 @@ data class DailyReview(
     val sessions: List<StudyTimerSession>,
     val actualMinutes: Long,
     val targetMinutes: Int,
-    val plannedBlocks: List<PlannedBlock>,
     val focusAreaMinutes: List<FocusAreaMinutes>,
 )

@@ -1,10 +1,13 @@
 package com.jp.freedom.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.runtime.Composable
 import android.Manifest
@@ -17,14 +20,19 @@ import java.io.FileInputStream
 import com.jp.freedom.data.SyncStatus
 import com.jp.freedom.domain.AllowedAppsList
 import com.jp.freedom.domain.FocusSettings
+import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
 import com.jp.freedom.enforcement.StudySessionNotifier
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +40,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class StudyTimerFlowTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun homeHasNoPlannedBlockControls() {
+        compose.setContent { FocusTheme { planner() } }
+        compose.onNodeWithText("Add block").assertDoesNotExist()
+        compose.onNodeWithText("Tomorrow").assertDoesNotExist()
+    }
 
     @Test
     fun plannerButtonOpensTheActiveSessionInsteadOfSayingStart() {
@@ -43,7 +58,7 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Ver sesión en curso").assertIsDisplayed().performClick()
+        compose.onNodeWithText("View active session").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(opened) }
     }
 
@@ -55,7 +70,7 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Revisar sesión").assertIsDisplayed()
+        compose.onNodeWithText("Review session").assertIsDisplayed()
     }
 
     @Test
@@ -67,22 +82,90 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = session(StudySessionState.PENDING_REVIEW),
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = { continued = true },
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
         }
 
-        compose.onNodeWithText("Continue session").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Continue session").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(continued) }
+    }
+
+    @Test
+    fun postTimerReviewShowsTheFixedTaskAndAllowsEmptyNotesWithExplicitCompletion() {
+        val pending = session(StudySessionState.PENDING_REVIEW).copy(taskId = "task-1", taskName = "Read chapter four")
+        var reviewedNote: String? = null
+        var completed = false
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = pending,
+                    focusAreas = emptyList(),
+                    tasks = listOf(Task(id = "task-1", title = "Read chapter four")),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {}, onStart = { _, _, _, _ -> }, onCreateTask = { true },
+                    onOpenAllowedAppsLists = {}, onStop = {}, onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { note, completeTask -> reviewedNote = note; completed = completeTask },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Read chapter four").assertIsDisplayed()
+        compose.onNodeWithText("Activity").assertDoesNotExist()
+        compose.onNodeWithText("Finished").assertDoesNotExist()
+        compose.onNodeWithText("Not finished").assertDoesNotExist()
+        compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals("", reviewedNote); assertFalse(completed) }
+
+        compose.onNodeWithText("Mark task complete").performScrollTo().performClick()
+        compose.onNodeWithText("Save review").performClick()
+        compose.runOnIdle { assertEquals("", reviewedNote); assertTrue(completed) }
+    }
+
+    @Test
+    fun noTaskReviewCanBeSavedAndDailyHistoryKeepsDurationAndNotes() {
+        val pending = session(StudySessionState.PENDING_REVIEW).copy(taskName = "", taskId = null, actualMillis = 7 * 60_000L, note = "Unplanned reading")
+        val history = com.jp.freedom.domain.StudyTimerPolicy.dailyReview(
+            LocalDate.now(), java.time.ZoneId.systemDefault(), 180, listOf(pending.copy(state = StudySessionState.REVIEWED)),
+        )
+        var reviewed = false
+        compose.setContent {
+            FocusTheme {
+                val showingHistory = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                if (showingHistory.value) {
+                    DailyReviewScreen(history, onBack = {}, onResolveImportConflict = { _, _ -> })
+                } else {
+                    StudyTimerScreen(
+                        session = null, pendingReview = pending, focusAreas = emptyList(), tasks = emptyList(),
+                        notificationPermissionDenied = false, selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                        onBack = {}, onStart = { _, _, _, _ -> }, onCreateTask = { true },
+                        onOpenAllowedAppsLists = {}, onStop = {}, onResumeSession = {}, onOpenFocusAreaSettings = {},
+                        onReview = { _, _ -> reviewed = true; showingHistory.value = true }, onEndBreak = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertTrue(reviewed) }
+        compose.onNodeWithText("No task").assertIsDisplayed()
+        compose.onNodeWithText("Recorded · 7 min").assertIsDisplayed()
+        compose.onNodeWithText("Note: Unplanned reading").assertIsDisplayed()
     }
 
     @Test
@@ -94,22 +177,106 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = null,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = { pickerOpened = true },
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
         }
 
-        compose.onNodeWithText("Choose list").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Choose list").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(pickerOpened) }
+    }
+
+    @Test
+    fun timerPickerDefaultsToNoTaskShowsOnlyOpenTasksAndKeepsTaskAndFocusAreaSeparate() {
+        val openTask = Task(id = "open-1", title = "Read chapter four")
+        val completedTask = Task(id = "done-1", title = "Finished task", status = TaskStatus.COMPLETED)
+        val archivedTask = Task(id = "archived-1", title = "Archived task", archived = true)
+        var startedTask: Task? = null
+        var startedFocusArea: String? = null
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = null,
+                    focusAreas = listOf(FocusArea("math", "Math")),
+                    tasks = listOf(openTask, completedTask, archivedTask),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, areaId, task -> startedFocusArea = areaId; startedTask = task },
+                    onCreateTask = { true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _ -> },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("No task").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Read chapter four").assertIsDisplayed()
+        compose.onNodeWithText("Finished task").assertDoesNotExist()
+        compose.onNodeWithText("Archived task").assertDoesNotExist()
+        compose.onNodeWithText("Read chapter four").performClick()
+        compose.onNodeWithText("Math").performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(1).performClick()
+
+        compose.runOnIdle {
+            assertTrue(startedTask == openTask)
+            assertTrue(startedFocusArea == "math")
+        }
+    }
+
+    @Test
+    fun timerPickerCanCreateAndSelectATask() {
+        var createdTask: Task? = null
+        var startedTask: Task? = null
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = null,
+                    focusAreas = emptyList(),
+                    tasks = emptyList(),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, _, task -> startedTask = task },
+                    onCreateTask = { task -> createdTask = task; true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _ -> },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Create task").performClick()
+        compose.onNodeWithText("Task title").performTextInput("Draft essay")
+        compose.onNodeWithText("Create and select").performClick()
+        compose.waitUntil(5_000) { createdTask != null }
+        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
+        compose.onAllNodesWithText("Start session").get(1).performClick()
+
+        compose.runOnIdle { assertTrue(startedTask?.id == createdTask?.id) }
     }
 
     @Test
@@ -125,15 +292,17 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = expired,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -145,6 +314,7 @@ class StudyTimerFlowTest {
     @Test
     fun continueOptionDisappearsWhenTheRemainingTimeExpiresOnTheReviewScreen() {
         val startedAt = Instant.now()
+        var testNow = startedAt.plusSeconds(1)
         val aboutToExpire = session(StudySessionState.PENDING_REVIEW).copy(
             startedAt = startedAt,
             durationMillis = 3_000,
@@ -157,21 +327,25 @@ class StudyTimerFlowTest {
                     session = null,
                     pendingReview = aboutToExpire,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
+                    clock = { testNow },
                 )
             }
         }
 
-        compose.onNodeWithText("Continue session").assertIsDisplayed()
+        compose.onNodeWithText("Continue session").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { testNow = startedAt.plusSeconds(4) }
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Continue session").fetchSemanticsNodes().isEmpty()
         }
@@ -185,15 +359,17 @@ class StudyTimerFlowTest {
                     session = session(StudySessionState.ACTIVE),
                     pendingReview = null,
                     focusAreas = emptyList(),
+                    tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
                     onBack = {},
-                    onStart = { _, _, _ -> },
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
                     onOpenAllowedAppsLists = {},
                     onStop = {},
                     onResumeSession = {},
                     onOpenFocusAreaSettings = {},
-                    onReview = { _, _, _ -> },
+                    onReview = { _, _ -> },
                     onEndBreak = {},
                 )
             }
@@ -243,8 +419,119 @@ class StudyTimerFlowTest {
         org.junit.Assert.assertTrue("The chronometer should count down", notification.extras.getBoolean("android.chronometerCountDown"))
         org.junit.Assert.assertEquals(active.startedAt.toEpochMilli() + active.durationMillis, notification.`when`)
         org.junit.Assert.assertEquals("Lectura", notification.extras.getString(Notification.EXTRA_TITLE))
-        org.junit.Assert.assertEquals("Tiempo de estudio restante", notification.extras.getString(Notification.EXTRA_TEXT))
+        org.junit.Assert.assertEquals("Study time remaining", notification.extras.getString(Notification.EXTRA_TEXT))
         org.junit.Assert.assertNotNull("The notification should reopen the session screen", notification.contentIntent)
+        StudySessionNotifier.dismiss(context)
+    }
+
+    @Test
+    fun savedReviewOffersStartOrSkipRestAndEndingRestNeedsNoNextActivity() {
+        var startedRest = false
+        var skippedRest = false
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = null,
+                    pendingReview = session(StudySessionState.REST_OFFERED).copy(breakDurationMillis = Duration.ofMinutes(15).toMillis()),
+                    focusAreas = emptyList(),
+                    tasks = emptyList(),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _ -> },
+                    onStartRest = { startedRest = true },
+                    onSkipRest = { skippedRest = true },
+                    onEndBreak = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Start rest").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Skip rest").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertTrue(startedRest)
+            assertTrue(skippedRest)
+        }
+    }
+
+    @Test
+    fun endingRestDoesNotRequireEnteringTheNextActivity() {
+        var endedRest = false
+        compose.setContent {
+            FocusTheme {
+                StudyTimerScreen(
+                    session = session(StudySessionState.BREAKING),
+                    pendingReview = null,
+                    focusAreas = emptyList(),
+                    tasks = emptyList(),
+                    notificationPermissionDenied = false,
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
+                    onBack = {},
+                    onStart = { _, _, _, _ -> },
+                    onCreateTask = { true },
+                    onOpenAllowedAppsLists = {},
+                    onStop = {},
+                    onResumeSession = {},
+                    onOpenFocusAreaSettings = {},
+                    onReview = { _, _ -> },
+                    onEndBreak = { endedRest = true },
+                )
+            }
+        }
+        compose.onNodeWithText("What will you work on next?").assertDoesNotExist()
+        compose.onNodeWithText("End rest").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(endedRest) }
+    }
+
+    @Test
+    fun startingRestPublishesTheRemainingRestTime() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            val command = instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.POST_NOTIFICATIONS}")
+            FileInputStream(command.fileDescriptor).bufferedReader().use { it.readText() }
+        }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        assertTrue(manager.areNotificationsEnabled())
+        StudySessionNotifier.dismiss(context)
+        val startedAt = Instant.now()
+        val rest = session(StudySessionState.BREAKING).copy(
+            breakStartedAt = startedAt,
+            breakDurationMillis = Duration.ofMinutes(15).toMillis(),
+        )
+
+        StudySessionNotifier.showRest(context, rest)
+
+        val deadline = android.os.SystemClock.elapsedRealtime() + 5_000
+        var notification = manager.activeNotifications.singleOrNull { it.id == 41 }?.notification
+        while (notification == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(100)
+            notification = manager.activeNotifications.singleOrNull { it.id == 41 }?.notification
+        }
+        org.junit.Assert.assertNotNull(notification)
+        notification = notification!!
+        assertEquals("Rest started", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Rest time remaining", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertTrue(notification.extras.getBoolean("android.chronometerCountDown"))
+        assertEquals(startedAt.toEpochMilli() + rest.breakDurationMillis, notification.`when`)
+        StudySessionNotifier.showRestFinished(context)
+        var finished = manager.activeNotifications.singleOrNull { it.id == 41 }?.notification
+        val finishDeadline = android.os.SystemClock.elapsedRealtime() + 5_000
+        while (finished?.extras?.getString(Notification.EXTRA_TITLE) != "Rest complete" && android.os.SystemClock.elapsedRealtime() < finishDeadline) {
+            Thread.sleep(100)
+            finished = manager.activeNotifications.singleOrNull { it.id == 41 }?.notification
+        }
+        org.junit.Assert.assertNotNull(finished)
+        finished = finished!!
+        assertEquals("Rest complete", finished.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("You can start another study timer.", finished.extras.getString(Notification.EXTRA_TEXT))
         StudySessionNotifier.dismiss(context)
     }
 
@@ -254,29 +541,17 @@ class StudyTimerFlowTest {
         pendingReview: StudyTimerSession? = null,
         onOpenStudyTimer: () -> Unit = {},
     ) {
-        PlannerScreen(
+        HomeScreen(
             date = LocalDate.of(2026, 11, 16),
-            isTodaySelected = true,
-            blocks = emptyList(),
-            allBlocks = emptyList(),
             studySessions = emptyList(),
             activeStudySession = activeSession,
             pendingSessionReview = pendingReview,
             settings = FocusSettings(),
-            restrictionActive = false,
-            hasSyncKey = false,
-            syncStatus = SyncStatus.NOT_CONFIGURED,
             accessibilityEnabled = true,
-            exactAlarmsAllowed = true,
-            onSelectToday = {},
-            onSelectTomorrow = {},
             onOpenSettings = {},
+            onOpenTasks = {},
             onOpenStudyTimer = onOpenStudyTimer,
             onOpenDailyReview = {},
-            onSyncNow = {},
-            onOpenTomorrowPlan = {},
-            onAddBlock = {},
-            onEditBlock = {},
         )
     }
 

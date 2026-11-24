@@ -85,7 +85,9 @@ internal class StudySessionSync(context: Context) {
                 publish(api, remote.revision, local)
                 return
             }
-            if (local.state == StudySessionState.ACTIVE || local.state == StudySessionState.PENDING_REVIEW || local.state == StudySessionState.BREAKING) {
+            if (local.state == StudySessionState.ACTIVE || local.state == StudySessionState.PENDING_REVIEW ||
+                local.state == StudySessionState.REST_OFFERED || local.state == StudySessionState.BREAKING
+            ) {
                 throw SyncFailure("Two study sessions were started on different devices. Both were kept; choose which to continue.")
             }
             receive(repository, server, remote.revision)

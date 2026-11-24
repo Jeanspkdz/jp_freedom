@@ -12,66 +12,58 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class StudyTimerPolicyTest {
-    @Test fun dailyReviewCountsElapsedTimeOfAnActiveSessionAfterReturningToTheApp() {
-        val startedAt = Instant.parse("2026-11-10T15:00:00Z")
-        val active = StudyTimerSession.start("", Duration.ofMinutes(90), AllowedAppsList.ESSENTIALS, startedAt)
-        val review = StudyTimerPolicy.dailyReview(
-            LocalDate.of(2026, 11, 10), ZoneId.of("America/Lima"), 180,
-            listOf(active), emptyList(), startedAt.plusSeconds(35 * 60),
+    @Test
+    fun aDelayedChromeSessionPreservesItsLegacyProfileUntilItEnds() {
+        val startedAt = Instant.parse("2026-11-05T10:00:00Z")
+        val endsAt = Instant.parse("2026-11-05T11:00:00Z")
+        val shared = SharedStudySession(
+            id = "chrome-session",
+            taskName = "Study session",
+            startedAt = startedAt,
+            endsAt = endsAt,
+            accessProfile = AccessProfile.ESSENTIALS_WITH_CHATGPT_AND_SEARCH,
         )
-        assertEquals(35, review.actualMinutes)
+
+        val received = StudyTimerPolicy.receiveSharedSession(shared, Instant.parse("2026-11-05T10:45:00Z"))
+
+        assertEquals(startedAt, received.startedAt)
+        assertEquals(Duration.ofHours(1).toMillis(), received.durationMillis)
+        assertEquals(Duration.ofMinutes(15), StudyTimerPolicy.remaining(received, Instant.parse("2026-11-05T10:45:00Z")))
+        assertEquals(AccessProfile.ESSENTIALS_WITH_CHATGPT_AND_SEARCH, received.accessProfile)
+        assertEquals(StudySessionState.ACTIVE, received.state)
     }
 
     @Test fun dailyReviewIncludesOnlySessionsStartedOnTheRequestedLocalDay() {
         val sessions = listOf(
-            reviewed("today", Instant.parse("2026-11-10T05:00:00Z"), 90, "Math", SessionOutcome.FINISHED, "note", ""),
-            reviewed("yesterday", Instant.parse("2026-11-10T04:59:59Z"), 60, "History", SessionOutcome.NOT_FINISHED, "", "chapter 2"),
+            reviewed("today", Instant.parse("2026-11-10T05:00:00Z"), 90, "Math", CompletionStatus.FINISHED, "note", ""),
+            reviewed("yesterday", Instant.parse("2026-11-10T04:59:59Z"), 60, "History", CompletionStatus.PARTLY_DONE, "", "chapter 2"),
         )
-        val summary = StudyTimerPolicy.dailyReview(LocalDate.of(2026, 11, 10), java.time.ZoneId.of("America/Lima"), 180, sessions, emptyList())
+        val summary = StudyTimerPolicy.dailyReview(LocalDate.of(2026, 11, 10), java.time.ZoneId.of("America/Lima"), 180, sessions)
         assertEquals(90, summary.actualMinutes)
         assertEquals(180, summary.targetMinutes)
         assertEquals(1, summary.sessions.size)
         assertEquals("Math", summary.sessions.single().taskName)
     }
 
-    @Test fun dailyReviewGroupsTimerMinutesByFocusAreaAndKeepsUnassignedTimeVisible() {
-        val areas = listOf(FocusArea("english", "English"), FocusArea("project", "App project"))
+    @Test fun unresolvedImportedHistoryConflictCountsOnlyOneCompetingSession() {
+        val startedAt = Instant.parse("2026-11-10T12:00:00Z")
         val sessions = listOf(
-            reviewed("english-1", Instant.parse("2026-11-10T15:00:00Z"), 60, "Vocabulary", SessionOutcome.FINISHED, "", "")
-                .copy(focusAreaId = "english"),
-            reviewed("english-2", Instant.parse("2026-11-10T16:00:00Z"), 15, "Reading", SessionOutcome.NOT_FINISHED, "", "")
-                .copy(focusAreaId = "english"),
-            reviewed("unassigned", Instant.parse("2026-11-10T17:00:00Z"), 20, "Break notes", SessionOutcome.FINISHED, "", ""),
+            reviewed("same-id", startedAt, 60, "Server version", CompletionStatus.FINISHED, "", ""),
+            reviewed("same-id-phone-copy", startedAt, 60, "Phone version", CompletionStatus.FINISHED, "", ""),
         )
 
-        val review = StudyTimerPolicy.dailyReview(
-            LocalDate.of(2026, 11, 10), ZoneId.of("America/Lima"), 180, sessions, emptyList(), focusAreas = areas,
-        )
+        val summary = StudyTimerPolicy.dailyReview(LocalDate.of(2026, 11, 10), ZoneId.of("UTC"), 180, sessions)
 
-        assertEquals(
-            listOf(FocusAreaMinutes("english", "English", 75), FocusAreaMinutes(null, "Unassigned", 20)),
-            review.focusAreaMinutes,
-        )
+        assertEquals(60, summary.actualMinutes)
+        assertEquals(2, summary.sessions.size)
     }
 
-    @Test fun focusAreaCatalogTrimsNamesDeduplicatesAndKeepsAtMostTwoAreas() {
-        val saved = FocusAreaPolicy.prepare(listOf(
-            FocusArea("one", "  English  "),
-            FocusArea("duplicate", "english"),
-            FocusArea("two", "App project"),
-            FocusArea("three", "Biology"),
-            FocusArea("blank", "  "),
-        ))
-
-        assertEquals(listOf(FocusArea("one", "English"), FocusArea("two", "App project")), saved)
-    }
-
-    private fun reviewed(id: String, startedAt: Instant, actualMinutes: Long, task: String, outcome: SessionOutcome, note: String, remaining: String) =
+    private fun reviewed(id: String, startedAt: Instant, actualMinutes: Long, task: String, status: CompletionStatus, note: String, remaining: String) =
         StudyTimerSession(
             id = id, taskName = task, durationMillis = 3_600_000,
-            allowedAppsListId = AllowedAppsList.ESSENTIALS_ID, allowedAppsListName = "Essentials", allowedAppPackages = emptySet(),
-            startedAt = startedAt, endedAt = startedAt.plusSeconds(3600), actualMillis = actualMinutes * 60_000,
-            state = StudySessionState.REVIEWED, outcome = outcome, note = note, remaining = remaining,
+            startedAt = startedAt, endedAt = startedAt.plusSeconds(3600),
+            actualMillis = actualMinutes * 60_000, state = StudySessionState.REVIEWED,
+            completionStatus = status, note = note, remaining = remaining,
         )
 
     @Test fun dailyReminderUsesTheNextOccurrenceOfItsConfiguredLocalTime() {
@@ -84,7 +76,7 @@ class StudyTimerPolicyTest {
     private val start = Instant.parse("2026-11-10T12:00:00Z")
 
     @Test fun expiryRecordsPlannedDurationAndRequiresReview() {
-        val session = StudyTimerSession.start("Math", Duration.ofHours(1), AllowedAppsList.ESSENTIALS, start)
+        val session = StudyTimerSession.start("Math", Duration.ofHours(1), AccessProfile.ESSENTIALS_ONLY, start)
         val ended = StudyTimerPolicy.finishIfDue(session, start.plus(Duration.ofHours(1)))!!
         assertEquals(60, ended.actualMillis / 60_000)
         assertEquals(StudySessionState.PENDING_REVIEW, ended.state)
@@ -92,25 +84,14 @@ class StudyTimerPolicyTest {
     }
 
     @Test fun earlyStopRecordsElapsedTimeAndReviewUnlocksNextSession() {
-        val session = StudyTimerSession.start("Reading", Duration.ofHours(1), AllowedAppsList.fromLegacyAccessProfile("ESSENTIALS_WITH_CHATGPT"), start)
+        val session = StudyTimerSession.start("Reading", Duration.ofHours(1), AccessProfile.ESSENTIALS_WITH_CHATGPT, start)
         val ended = StudyTimerPolicy.stop(session, start.plusSeconds(20 * 60L))
         assertEquals(20, ended.actualMillis / 60_000)
-        assertTrue(StudyTimerPolicy.canStartAnother(StudyTimerPolicy.review(ended, "Reading", SessionOutcome.NOT_FINISHED, "")))
-    }
-
-    @Test fun sessionReviewKeepsOneOfItsTwoOutcomesAndOptionalNotes() {
-        val session = StudyTimerSession.start("Reading", Duration.ofHours(1), AllowedAppsList.ESSENTIALS, start)
-        val ended = StudyTimerPolicy.stop(session, start.plusSeconds(20 * 60L))
-
-        val reviewed = StudyTimerPolicy.review(ended, "Reading", SessionOutcome.NOT_FINISHED, "Finish chapter 2 tomorrow")
-
-        assertEquals(SessionOutcome.NOT_FINISHED, reviewed.outcome)
-        assertEquals("Finish chapter 2 tomorrow", reviewed.note)
-        assertEquals(StudySessionState.REVIEWED, reviewed.state)
+        assertTrue(StudyTimerPolicy.canStartAnother(StudyTimerPolicy.review(ended, "Reading", CompletionStatus.PARTLY_DONE, "")))
     }
 
     @Test fun remainingTimeNeverGoesNegativeAndPresetsIncludeNinetyMinutes() {
-        val session = StudyTimerSession.start("", Duration.ofMinutes(90), AllowedAppsList.ESSENTIALS, start)
+        val session = StudyTimerSession.start("", Duration.ofMinutes(90), AccessProfile.ESSENTIALS_ONLY, start)
         assertEquals(Duration.ofMinutes(90), StudyTimerPolicy.remaining(session, start))
         assertEquals(Duration.ZERO, StudyTimerPolicy.remaining(session, start.plus(Duration.ofMinutes(91))))
         assertTrue(StudyTimerPolicy.PRESETS.contains(Duration.ofMinutes(90)))

@@ -67,7 +67,7 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         val policy = FocusPolicy.evaluate(
             now = LocalDateTime.now(),
-            blocks = repository.allBlocks(),
+            blocks = emptyList(),
             settings = repository.settings(),
             studySession = repository.activeStudySession(),
         )
@@ -79,7 +79,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
         val essentialPackages = essentialPackages()
         val chromeAllowedBySession = policy.blockedReason == BlockedReason.FOCUS_BLOCK &&
-            CHROME_PACKAGE in policy.allowedAppPackages
+            (CHROME_PACKAGE in policy.allowedAppPackages || CHROME_PACKAGE in policy.allowedPackageSnapshot.orEmpty())
         val siteFilterRunning = chromeAllowedBySession && SiteFilterVpnService.isRunning()
         val reason = if (chromeAllowedBySession && !siteFilterRunning) {
             BlockedReason.SITE_FILTER_SETUP
@@ -121,7 +121,6 @@ class FocusAccessibilityService : AccessibilityService() {
             add("com.android.phone")
             add("com.android.vpndialogs")
             add("com.android.systemui")
-            add("com.android.settings")
             add("android")
         }
 

@@ -1,32 +1,40 @@
 package com.jp.freedom.data
 
+import com.jp.freedom.BuildConfig
+import com.jp.freedom.data.mocks.MockFocusData
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.jp.freedom.domain.AllowedAppsList
+import com.jp.freedom.domain.AccessProfile
 import com.jp.freedom.domain.AllowedAppsListPolicy
 import com.jp.freedom.domain.AllowedAppsListValidation
-import com.jp.freedom.domain.BlockValidation
 import com.jp.freedom.domain.BlocklistValidation
-import com.jp.freedom.domain.CompletionStatus
 import com.jp.freedom.domain.DEFAULT_DESKTOP_BLOCKED_DOMAINS
-import com.jp.freedom.domain.DayPlanPolicy
 import com.jp.freedom.domain.DesktopSiteBlocklist
 import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.FocusAreaPolicy
-import com.jp.freedom.domain.PlannedBlock
 import com.jp.freedom.domain.SyncSnapshot
+import com.jp.freedom.domain.SharedStudySession
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudySessionStore
+import com.jp.freedom.domain.StudyTimerPolicy
+import com.jp.freedom.domain.SavedAccessProfile
+import com.jp.freedom.domain.SyncFieldConflict
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
+import com.jp.freedom.tasks.domain.TaskSaveResult
+import com.jp.freedom.tasks.domain.TaskMutationResult
 import com.jp.freedom.sync.SyncScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Instant
 import org.json.JSONArray
+import org.json.JSONObject
 
 data class PendingSyncState(
     val revision: Long,
@@ -35,6 +43,7 @@ data class PendingSyncState(
     val status: SyncStatus,
     val message: String?,
     val pendingPaths: Set<String>,
+    val fieldConflicts: List<SyncFieldConflict> = emptyList(),
 )
 
 enum class SyncStatus {
@@ -54,34 +63,202 @@ data class LocalSyncBundle(val snapshot: SyncSnapshot, val state: PendingSyncSta
  */
 class FocusRepository(context: Context) : StudySessionStore {
     private val appContext = context.applicationContext
-    private val database = FocusDatabase(appContext)
+    private val mockMode = BuildConfig.USE_MOCK_DATA
+    private val database = FocusDatabase(appContext, inMemory = mockMode)
 
-    fun blocksForDate(date: LocalDate): List<PlannedBlock> =
-        queryBlocks(database.readableDatabase, "date = ?", arrayOf(date.toString()))
+    fun accessProfiles(): List<SavedAccessProfile> = database.readableDatabase.query(
+        "access_profiles", null, null, null, null, null, "name COLLATE NOCASE",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) add(SavedAccessProfile(
+            cursor.getString(cursor.getColumnIndexOrThrow("id")),
+            cursor.getString(cursor.getColumnIndexOrThrow("name")),
+            jsonPackages(cursor.getString(cursor.getColumnIndexOrThrow("packages"))),
+        ))
+    } }
 
-    fun allBlocks(): List<PlannedBlock> = queryBlocks(database.readableDatabase, null, null)
+    fun saveAccessProfile(profile: SavedAccessProfile) {
+        require(profile.name.isNotBlank())
+        require(activeStudySession()?.profileId != profile.id) { "Profile is used by an active session" }
+        writeAccessProfile(profile)
+    }
+
+    private fun writeAccessProfile(profile: SavedAccessProfile) {
+        database.writableDatabase.insertWithOnConflict("access_profiles", null, ContentValues().apply {
+            put("id", profile.id)
+            put("name", profile.name.trim())
+            put("packages", JSONArray(profile.packages.sorted()).toString())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteAccessProfile(profileId: String): Boolean {
+        if (activeStudySession()?.profileId == profileId) return false
+        return database.writableDatabase.delete("access_profiles", "id = ?", arrayOf(profileId)) > 0
+    }
+
+    fun reconcileAccessProfiles(installedPackages: Set<String>): List<SavedAccessProfile> {
+        activeStudySession()?.let { session ->
+            val current = session.allowedPackages?.intersect(installedPackages)
+            if (current != session.allowedPackages) {
+                saveStudySession(session.copy(allowedPackages = current))
+                markDirty(database.writableDatabase, listOf("activeStudySession"))
+            }
+        }
+        return accessProfiles().map { profile ->
+            val current = profile.copy(packages = profile.packages intersect installedPackages)
+            if (current != profile) writeAccessProfile(current)
+            current
+        }
+    }
+
+    fun removePackageFromProfiles(packageName: String) {
+        accessProfiles().forEach { profile ->
+            if (packageName in profile.packages) writeAccessProfile(profile.copy(packages = profile.packages - packageName))
+        }
+        activeStudySession()?.let { session ->
+            if (packageName in session.allowedPackages.orEmpty()) {
+                saveStudySession(session.copy(allowedPackages = session.allowedPackages.orEmpty() - packageName))
+                markDirty(database.writableDatabase, listOf("activeStudySession"))
+            }
+        }
+    }
+
+    private fun jsonPackages(json: String): Set<String> = JSONArray(json).let { array ->
+        (0 until array.length()).map(array::getString).toSet()
+    }
 
     fun settings(): FocusSettings = readSettings(database.readableDatabase)
 
     override fun activeStudySession(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
 
-    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state = ?", arrayOf(StudySessionState.PENDING_REVIEW.name))
+    override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
 
-    fun studySessions(): List<StudyTimerSession> = database.readableDatabase.query(
+    fun studySessions(): List<StudyTimerSession> = if (mockMode) {
+        val areas = focusAreas()
+        MockFocusData.studySessions().mapIndexed { index, session ->
+            session.copy(focusAreaId = areas.getOrNull(if (areas.isEmpty()) 0 else index % areas.size)?.id)
+        } + readStudySessions(database.readableDatabase)
+    } else {
+        readStudySessions(database.readableDatabase)
+    }
+
+    fun tasks(): List<Task> = if (mockMode) MockFocusData.tasks() else database.readableDatabase.query(
+        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
+        null, null, null, null, "created_at ASC",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) add(Task(
+            id = cursor.getString(0),
+            title = cursor.getString(1),
+            description = cursor.getString(2),
+            status = TaskStatus.valueOf(cursor.getString(3)),
+            archived = cursor.getInt(4) != 0,
+        ))
+    } }
+
+    fun saveTask(task: Task): TaskSaveResult {
+        if (mockMode) return MockFocusData.saveTask(task)
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskSaveResult.InvalidTitle
+        val db = database.writableDatabase
+        val inserted = db.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
+            put("id", task.id)
+            put("title", title)
+            put("description", task.description.trim())
+            put("status", TaskStatus.OPEN.name)
+            put("archived", 0)
+            put("created_at", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_IGNORE)
+        if (inserted != -1L) return TaskSaveResult.Saved
+        val selected = hasInUseSessionForTask(db, task.id)
+        return if (selected) TaskSaveResult.TaskInUse else TaskSaveResult.AlreadyExists
+    }
+
+    fun updateTask(task: Task): TaskMutationResult {
+        if (mockMode) return MockFocusData.updateTask(task)
+        val title = task.title.trim()
+        if (title.isBlank()) return TaskMutationResult.InvalidTitle
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.query(TABLE_TASKS, arrayOf("id"), "id = ?", arrayOf(task.id), null, null, null, "1").use { it.moveToFirst() }
+            if (!exists) return TaskMutationResult.NotFound
+            val inUse = hasInUseSessionForTask(db, task.id)
+            if (inUse) return TaskMutationResult.TaskInUse
+            val changed = db.update(
+                TABLE_TASKS,
+                ContentValues().apply {
+                    put("title", title)
+                    put("description", task.description.trim())
+                    put("status", task.status.name)
+                    put("archived", if (task.archived) 1 else 0)
+                },
+                "id = ?",
+                arrayOf(task.id),
+            )
+            if (changed == 1) {
+                db.setTransactionSuccessful()
+                return TaskMutationResult.Saved
+            }
+            return TaskMutationResult.NotFound
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    override fun completeTask(taskId: String): Boolean {
+        if (mockMode) {
+            val task = MockFocusData.tasks().firstOrNull { it.id == taskId } ?: return false
+            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED)) == TaskMutationResult.Saved
+        }
+        val db = database.writableDatabase
+        val updated = db.update(
+            TABLE_TASKS,
+            ContentValues().apply { put("status", TaskStatus.COMPLETED.name) },
+            "id = ? AND status = ? AND archived = 0",
+            arrayOf(taskId, TaskStatus.OPEN.name),
+        ) == 1
+        return updated
+    }
+
+    private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean = db.query(
+        "study_sessions", arrayOf("id"),
+        "task_id = ? AND state IN (?, ?, ?, ?)",
+        arrayOf(
+            taskId,
+            StudySessionState.ACTIVE.name,
+            StudySessionState.PENDING_REVIEW.name,
+            StudySessionState.REST_OFFERED.name,
+            StudySessionState.BREAKING.name,
+        ),
+        null, null, null, "1",
+    ).use { it.moveToFirst() }
+
+    private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
+        "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) {
+            val sessionId = cursor.getString(cursor.getColumnIndexOrThrow("id"))
+            readStudySession(db, "id = ?", arrayOf(sessionId))?.let(::add)
+        }
+    } }
+
+    private fun readStudySessions(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, null, null, null, null, "started_at DESC",
     ).use { cursor -> buildList {
         while (cursor.moveToNext()) {
             val id = cursor.getColumnIndexOrThrow("id")
             val sessionId = cursor.getString(id)
-            readStudySession(database.readableDatabase, "id = ?", arrayOf(sessionId))?.let(::add)
+            readStudySession(db, "id = ?", arrayOf(sessionId))?.let(::add)
         }
     } }
 
-    fun focusAreas(): List<FocusArea> = database.readableDatabase.query(
+    fun focusAreas(): List<FocusArea> {
+        val savedAreas = database.readableDatabase.query(
         "focus_areas", arrayOf("id", "name"), null, null, null, null, "position ASC",
     ).use { cursor -> buildList {
         while (cursor.moveToNext()) add(FocusArea(cursor.getString(0), cursor.getString(1)))
     } }
+        return if (mockMode && savedAreas.isEmpty()) MockFocusData.focusAreas() else savedAreas
+    }
 
     fun allowedAppsLists(): List<AllowedAppsList> = database.readableDatabase.query(
         TABLE_ALLOWED_APPS_LISTS,
@@ -166,10 +343,13 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun saveStudySession(session: StudyTimerSession) {
         val values = ContentValues().apply {
             put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
             put("access_profile", "ESSENTIALS_ONLY")
+            put("profile_id", session.profileId)
+            put("profile_name", session.profileName)
             put("allowed_list_id", session.allowedAppsListId)
             put("allowed_list_name", session.allowedAppsListName)
-            put("allowed_packages", JSONArray(session.allowedAppPackages.sorted()).toString())
+            put("allowed_packages", JSONArray((session.allowedPackages ?: session.allowedAppPackages).sorted()).toString())
             put("started_at", session.startedAt.toEpochMilli())
             session.endedAt?.let { put("ended_at", it.toEpochMilli()) } ?: putNull("ended_at")
             put("actual_ms", session.actualMillis); put("state", session.state.name)
@@ -179,38 +359,87 @@ class FocusRepository(context: Context) : StudySessionStore {
             put("break_duration_ms", session.breakDurationMillis); put("next_task", session.nextTask)
             session.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
         }
-        database.writableDatabase.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        val db = database.writableDatabase
+        db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        markDirty(db, listOf("studyHistory.${session.id}"))
+        if (session.state == StudySessionState.REST_OFFERED || session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
+            markDirty(db, listOf("pendingStudyReviewSessionId"))
+        }
         scheduleSync()
+    }
+
+    /** Clears timer history and reviews without modifying plans or site settings. */
+    fun clearStudyHistory() {
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("study_sessions", "state = ?", arrayOf(StudySessionState.REVIEWED.name))
+            markDirty(db, listOf("studyHistory.clear"))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        scheduleSync()
+    }
+
+    fun deleteStudyHistoryEntry(id: String) {
+        val db = database.writableDatabase
+        val deleted = db.delete("study_sessions", "id = ? AND state = ?", arrayOf(id, StudySessionState.REVIEWED.name))
+        if (deleted == 1) {
+            markDirty(db, listOf("studyHistory.$id.deleted"))
+            scheduleSync()
+        }
     }
 
     override fun startStudySession(session: StudyTimerSession): Boolean {
         val db = database.writableDatabase
+        var started = false
         db.beginTransaction()
         try {
-            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "BREAKING")).use { it.moveToFirst() }
+            if (session.taskId != null) {
+                val taskIsSelectable = db.query(
+                    TABLE_TASKS, arrayOf("id"), "id = ? AND status = ? AND archived = 0",
+                    arrayOf(session.taskId, TaskStatus.OPEN.name), null, null, null, "1",
+                ).use { it.moveToFirst() }
+                if (!taskIsSelectable) return false
+            }
+            val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "REST_OFFERED", "BREAKING")).use { it.moveToFirst() }
             if (existing) return false
             saveStudySession(session)
+            markDirty(db, listOf("activeStudySession"))
             db.setTransactionSuccessful()
-            return true
+            started = true
         } finally {
             db.endTransaction()
         }
+        if (started) scheduleSync()
+        return started
     }
 
     override fun finishStudySession(session: StudyTimerSession): Boolean {
         val db = database.writableDatabase
-        val changed = db.update(
-            "study_sessions",
-            ContentValues().apply {
-                put("ended_at", session.endedAt?.toEpochMilli())
-                put("actual_ms", session.actualMillis)
-                put("state", session.state.name)
-            },
-            "id = ? AND state = ?",
-            arrayOf(session.id, StudySessionState.ACTIVE.name),
-        ) == 1
-        if (changed) scheduleSync()
-        return changed
+        var finished = false
+        db.beginTransaction()
+        try {
+            finished = db.update(
+                "study_sessions",
+                ContentValues().apply {
+                    put("ended_at", session.endedAt?.toEpochMilli())
+                    put("actual_ms", session.actualMillis)
+                    put("state", session.state.name)
+                },
+                "id = ? AND state = ?",
+                arrayOf(session.id, StudySessionState.ACTIVE.name),
+            ) == 1
+            if (finished) {
+                markDirty(db, listOf("activeStudySession"))
+                db.setTransactionSuccessful()
+            }
+        } finally {
+            db.endTransaction()
+        }
+        if (finished) scheduleSync()
+        return finished
     }
 
     private fun readStudySession(db: SQLiteDatabase, where: String, args: Array<String>): StudyTimerSession? =
@@ -220,9 +449,15 @@ class FocusRepository(context: Context) : StudySessionStore {
                 id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
                 taskName = cursor.getString(cursor.getColumnIndexOrThrow("task_name")),
                 durationMillis = cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")),
+                taskId = cursor.getColumnIndexOrThrow("task_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
+                profileId = cursor.getColumnIndexOrThrow("profile_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
+                profileName = cursor.getString(cursor.getColumnIndexOrThrow("profile_name")),
+                allowedPackages = cursor.getColumnIndexOrThrow("allowed_packages").let { if (cursor.isNull(it)) null else jsonPackages(cursor.getString(it)) },
                 allowedAppsListId = cursor.getString(cursor.getColumnIndexOrThrow("allowed_list_id")),
                 allowedAppsListName = cursor.getString(cursor.getColumnIndexOrThrow("allowed_list_name")),
-                allowedAppPackages = cursor.getString(cursor.getColumnIndexOrThrow("allowed_packages")).toPackageSet(),
+                allowedAppPackages = cursor.getColumnIndexOrThrow("allowed_packages").let {
+                    if (cursor.isNull(it)) emptySet() else cursor.getString(it).toPackageSet()
+                },
                 startedAt = Instant.ofEpochMilli(cursor.getLong(cursor.getColumnIndexOrThrow("started_at"))),
                 endedAt = cursor.getColumnIndexOrThrow("ended_at").let { if (cursor.isNull(it)) null else Instant.ofEpochMilli(cursor.getLong(it)) },
                 actualMillis = cursor.getLong(cursor.getColumnIndexOrThrow("actual_ms")),
@@ -270,77 +505,6 @@ class FocusRepository(context: Context) : StudySessionStore {
         scheduleSync()
     }
 
-    fun saveBlock(block: PlannedBlock): BlockValidation {
-        val db = database.writableDatabase
-        var validation: BlockValidation = BlockValidation.Valid
-        var changed = false
-        db.beginTransaction()
-        try {
-            val previous = queryBlocks(db, "$COLUMN_ID = ?", arrayOf(block.id)).firstOrNull()
-            val otherBlocks = queryBlocks(db, "date = ? AND id != ?", arrayOf(block.date.toString(), block.id))
-            validation = DayPlanPolicy.validateBlocks(otherBlocks + block)
-            if (validation == BlockValidation.Valid) {
-                db.insertWithOnConflict(TABLE_BLOCKS, null, block.toContentValues(), SQLiteDatabase.CONFLICT_REPLACE)
-                val paths = changedBlockPaths(previous, block)
-                if (previous == null || paths.isNotEmpty()) {
-                    db.delete(TABLE_SYNC_CHANGES, "$COLUMN_PATH = ?", arrayOf("blocks.${block.id}.deleted"))
-                    markDirty(db, paths)
-                    changed = paths.isNotEmpty() || previous == null
-                }
-                db.setTransactionSuccessful()
-            }
-        } finally {
-            db.endTransaction()
-        }
-        if (changed) scheduleSync()
-        return validation
-    }
-
-    fun deleteBlock(id: String) {
-        val db = database.writableDatabase
-        var changed = false
-        db.beginTransaction()
-        try {
-            changed = db.delete(TABLE_BLOCKS, "$COLUMN_ID = ?", arrayOf(id)) == 1
-            if (changed) {
-                val paths = db.query(TABLE_SYNC_CHANGES, arrayOf(COLUMN_PATH), null, null, null, null, null)
-                    .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
-                paths.filter { it.startsWith("blocks.$id.") }.forEach { path ->
-                    db.delete(TABLE_SYNC_CHANGES, "$COLUMN_PATH = ?", arrayOf(path))
-                }
-                markDirty(db, listOf("blocks.$id.deleted"))
-                db.setTransactionSuccessful()
-            }
-        } finally {
-            db.endTransaction()
-        }
-        if (changed) scheduleSync()
-    }
-
-    fun updateCompletionStatus(id: String, status: CompletionStatus): Boolean {
-        val db = database.writableDatabase
-        var changed = false
-        var exists = false
-        db.beginTransaction()
-        try {
-            val current = queryBlocks(db, "$COLUMN_ID = ?", arrayOf(id)).firstOrNull()
-            exists = current != null
-            if (current != null) {
-                changed = current.completionStatus != status
-                if (changed) {
-                    val values = ContentValues().apply { put(COLUMN_COMPLETION_STATUS, status.name) }
-                    db.update(TABLE_BLOCKS, values, "$COLUMN_ID = ?", arrayOf(id))
-                    markDirty(db, listOf("blocks.$id.completionStatus"))
-                    db.setTransactionSuccessful()
-                }
-            }
-        } finally {
-            db.endTransaction()
-        }
-        if (changed) scheduleSync()
-        return exists
-    }
-
     fun saveDesktopBlockedDomains(input: List<String>): BlocklistValidation {
         val domains = input.map(DesktopSiteBlocklist::normalize)
         val validation = DesktopSiteBlocklist.validate(domains)
@@ -352,12 +516,9 @@ class FocusRepository(context: Context) : StudySessionStore {
         try {
             val previous = readDomains(db).toSet()
             val updated = domains.toSet()
-            val now = LocalDateTime.now()
-            val activeBlock = queryBlocks(db, "$COLUMN_DATE = ?", arrayOf(now.toLocalDate().toString())).any { block ->
-                block.completionStatus != CompletionStatus.FINISHED &&
-                    !now.toLocalTime().isBefore(block.startTime) && now.toLocalTime().isBefore(block.endTime)
-            }
-            if (activeBlock && !updated.containsAll(previous)) return BlocklistValidation.ActiveBlockLocked
+            val activeTimer = readStudySession(db, "state = ?", arrayOf(StudySessionState.ACTIVE.name))
+                ?.let { it.startedAt.plusMillis(it.durationMillis).isAfter(Instant.now()) } == true
+            if (activeTimer && !updated.containsAll(previous)) return BlocklistValidation.ActiveBlockLocked
             val paths = ((previous - updated) + (updated - previous)).map { "desktopBlockedDomains.$it" }
             if (paths.isNotEmpty()) {
                 db.delete(TABLE_DESKTOP_DOMAINS, null, null)
@@ -384,6 +545,27 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun syncState(): PendingSyncState = readSyncState(database.readableDatabase)
+
+    fun resolveFieldConflict(path: String, keepRemoteValue: Boolean) {
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val conflict = readFieldConflicts(db).firstOrNull { it.path == path } ?: return
+            if (keepRemoteValue) applyFieldValue(db, conflict.path, conflict.remoteValue)
+            val remaining = readFieldConflicts(db).filterNot { it.path == path }
+            writeFieldConflicts(db, remaining)
+            markDirty(db, listOf(path, "fieldConflicts.$path.resolved"))
+            db.update(TABLE_SYNC_STATE, ContentValues().apply {
+                put(COLUMN_PENDING, 1)
+                put(COLUMN_STATUS, SyncStatus.PENDING.name)
+                putNull(COLUMN_MESSAGE)
+            }, "$COLUMN_SETTINGS_ID = 1", null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        scheduleSync()
+    }
 
     fun markSyncing() = updateSyncMetadata(status = SyncStatus.SYNCING, message = null)
 
@@ -454,7 +636,50 @@ class FocusRepository(context: Context) : StudySessionStore {
         db.beginTransaction()
         try {
             if (readSyncState(db).generation != expectedGeneration) return false
+            val resolvingCompetingStarts = readSessionStartCandidates(db).size > 1
+                && snapshot.sessionStartCandidates.isEmpty()
             replaceSnapshot(db, snapshot)
+            if (snapshot.activeStudySession == null) {
+                val activeSession = readStudySession(
+                    db,
+                    "state = ?",
+                    arrayOf(StudySessionState.ACTIVE.name),
+                )
+                val now = Instant.now()
+                activeSession?.let { active ->
+                    val sharedStop = StudyTimerPolicy.stopForSharedReview(
+                        active,
+                        snapshot.pendingStudyReviewSessionId,
+                        now,
+                    )
+                    val ended = sharedStop ?: active.takeIf { it.id.startsWith("chrome-") }?.let {
+                        StudyTimerPolicy.finishIfDue(it, now) ?: StudyTimerPolicy.stop(it, now)
+                    }
+                    ended?.let {
+                        saveStudySession(it)
+                        markDirty(db, listOf("activeStudySession", "pendingStudyReviewSessionId"))
+                    }
+                }
+            }
+            snapshot.activeStudySession?.let { shared ->
+                val active = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
+                val pendingReview = readStudySession(db, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
+                val canReceive = (resolvingCompetingStarts || active == null || active.id == shared.id)
+                    && (pendingReview == null || pendingReview.id == shared.id)
+                if (canReceive) {
+                    val received = StudyTimerPolicy.receiveSharedSession(shared, Instant.now())
+                    saveStudySession(received)
+                    val changedPaths = mutableListOf<String>()
+                    if (received.state == StudySessionState.PENDING_REVIEW) {
+                        changedPaths += listOf("activeStudySession", "pendingStudyReviewSessionId")
+                    }
+                    if (readReceivedSessionId(db) != shared.id) {
+                        db.update(TABLE_SYNC_STATE, ContentValues().apply { put(COLUMN_RECEIVED_SESSION_ID, shared.id) }, "$COLUMN_SETTINGS_ID = 1", null)
+                        changedPaths += "phoneReceivedStudySessionId"
+                    }
+                    markDirty(db, changedPaths)
+                }
+            }
             val values = ContentValues().apply {
                 put(COLUMN_REVISION, revision)
                 if (conflictResolved) put(COLUMN_STATUS, SyncStatus.CONFLICT_RESOLVED.name)
@@ -471,7 +696,9 @@ class FocusRepository(context: Context) : StudySessionStore {
         return applied
     }
 
-    private fun scheduleSync() = SyncScheduler.schedule(appContext)
+    private fun scheduleSync() {
+        if (!mockMode) SyncScheduler.schedule(appContext)
+    }
 
     private fun readSettings(db: SQLiteDatabase): FocusSettings = db.query(
         TABLE_SETTINGS,
@@ -503,11 +730,109 @@ class FocusRepository(context: Context) : StudySessionStore {
         "$COLUMN_DOMAIN ASC",
     ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
+    private fun applyFieldValue(db: SQLiteDatabase, path: String, value: String) {
+        when {
+            path == "settings.requiredBlockCount" -> db.update(TABLE_SETTINGS, ContentValues().apply { put(COLUMN_REQUIRED_COUNT, value.toInt()) }, "$COLUMN_SETTINGS_ID = 1", null)
+            path == "settings.eveningCutoff" -> db.update(TABLE_SETTINGS, ContentValues().apply { put(COLUMN_CUTOFF_MINUTE, LocalTime.parse(value).toMinuteOfDay()) }, "$COLUMN_SETTINGS_ID = 1", null)
+            path.startsWith("desktopBlockedDomains.") -> {
+                val domain = path.removePrefix("desktopBlockedDomains.")
+                if (value == "included") db.insertWithOnConflict(TABLE_DESKTOP_DOMAINS, null, ContentValues().apply { put(COLUMN_DOMAIN, domain) }, SQLiteDatabase.CONFLICT_REPLACE)
+                else db.delete(TABLE_DESKTOP_DOMAINS, "$COLUMN_DOMAIN = ?", arrayOf(domain))
+            }
+        }
+    }
+
+    private fun readFieldConflicts(db: SQLiteDatabase): List<SyncFieldConflict> = readJsonColumn(db, COLUMN_FIELD_CONFLICTS).let { source ->
+        val array = JSONArray(source)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(SyncFieldConflict(item.getString("path"), item.getString("remoteValue"), item.getString("localValue")))
+            }
+        }
+    }
+
+    private fun writeFieldConflicts(db: SQLiteDatabase, conflicts: List<SyncFieldConflict>) {
+        val array = JSONArray().apply {
+            conflicts.forEach { item -> put(JSONObject().apply {
+                put("path", item.path); put("remoteValue", item.remoteValue); put("localValue", item.localValue)
+            }) }
+        }
+        db.update(TABLE_SYNC_STATE, ContentValues().apply { put(COLUMN_FIELD_CONFLICTS, array.toString()) }, "$COLUMN_SETTINGS_ID = 1", null)
+    }
+
+    private fun readSessionStartCandidates(db: SQLiteDatabase): List<SharedStudySession> = readJsonColumn(db, COLUMN_SESSION_CANDIDATES).let { source ->
+        val array = JSONArray(source)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(SharedStudySession(
+                    item.getString("id"), item.getString("taskName"), Instant.parse(item.getString("startedAt")),
+                    Instant.parse(item.getString("endsAt")), AccessProfile.valueOf(item.getString("accessProfile")),
+                    item.optString("profileId").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("profileName", "Essentials only"),
+                    item.optJSONArray("allowedPackages")?.let { packages -> (0 until packages.length()).map(packages::getString).toSet() },
+                    item.optString("taskId").takeIf { it.isNotBlank() && it != "null" },
+                ))
+            }
+        }
+    }
+
+    private fun writeSessionStartCandidates(db: SQLiteDatabase, candidates: List<SharedStudySession>) {
+        val array = JSONArray().apply {
+            candidates.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("taskName", item.taskName); put("startedAt", item.startedAt.toString())
+                put("endsAt", item.endsAt.toString()); put("accessProfile", item.accessProfile.name)
+                put("profileId", item.profileId ?: JSONObject.NULL)
+                put("profileName", item.profileName)
+                put("taskId", item.taskId ?: JSONObject.NULL)
+                item.allowedPackages?.let { put("allowedPackages", JSONArray(it.sorted())) }
+            }) }
+        }
+        db.update(TABLE_SYNC_STATE, ContentValues().apply { put(COLUMN_SESSION_CANDIDATES, array.toString()) }, "$COLUMN_SETTINGS_ID = 1", null)
+    }
+
+    private fun readJsonColumn(db: SQLiteDatabase, column: String): String = db.query(
+        TABLE_SYNC_STATE, arrayOf(column), "$COLUMN_SETTINGS_ID = 1", null, null, null, null,
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) ?: "[]" else "[]" }
+
     private fun readSnapshot(db: SQLiteDatabase) = SyncSnapshot(
         settings = readSettings(db),
         desktopBlockedDomains = readDomains(db),
-        blocks = queryBlocks(db, null, null),
+        blocks = emptyList(),
+        activeStudySession = readStudySession(db, "state = ?", arrayOf(StudySessionState.ACTIVE.name))?.let { session ->
+            SharedStudySession(
+                id = session.id,
+                taskName = session.taskName,
+                taskId = session.taskId,
+                startedAt = session.startedAt,
+                endsAt = session.startedAt.plusMillis(session.durationMillis),
+                accessProfile = session.accessProfile,
+                profileId = session.profileId,
+                profileName = session.profileName,
+                allowedPackages = session.allowedPackages,
+            )
+        },
+        phoneReceivedStudySessionId = readReceivedSessionId(db),
+        pendingStudyReviewSessionId = readStudySession(
+            db,
+            "state IN (?, ?)",
+            arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name),
+        )?.id,
+        studyHistory = readStudyHistory(db),
+        sessionStartCandidates = readSessionStartCandidates(db),
+        fieldConflicts = readFieldConflicts(db),
     )
+
+    private fun readReceivedSessionId(db: SQLiteDatabase): String? = db.query(
+        TABLE_SYNC_STATE,
+        arrayOf(COLUMN_RECEIVED_SESSION_ID),
+        "$COLUMN_SETTINGS_ID = 1",
+        null,
+        null,
+        null,
+        null,
+    ).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null }
 
     private fun readSyncState(db: SQLiteDatabase): PendingSyncState {
         val metadata = db.query(
@@ -544,6 +869,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             status = statusAndMessage.first,
             message = statusAndMessage.second,
             pendingPaths = paths,
+            fieldConflicts = readFieldConflicts(db),
         )
     }
 
@@ -586,64 +912,37 @@ class FocusRepository(context: Context) : StudySessionStore {
             SQLiteDatabase.CONFLICT_REPLACE,
         )
         db.delete(TABLE_BLOCKS, null, null)
-        snapshot.blocks.forEach { db.insertWithOnConflict(TABLE_BLOCKS, null, it.toContentValues(), SQLiteDatabase.CONFLICT_REPLACE) }
         db.delete(TABLE_DESKTOP_DOMAINS, null, null)
         snapshot.desktopBlockedDomains.forEach { domain ->
             db.insert(TABLE_DESKTOP_DOMAINS, null, ContentValues().apply { put(COLUMN_DOMAIN, domain) })
         }
-    }
-
-    private fun queryBlocks(db: SQLiteDatabase, selection: String?, selectionArgs: Array<String>?): List<PlannedBlock> =
-        db.query(
-            TABLE_BLOCKS,
-            BLOCK_COLUMNS,
-            selection,
-            selectionArgs,
-            null,
-            null,
-            "$COLUMN_DATE ASC, $COLUMN_START_MINUTE ASC",
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(
-                        PlannedBlock(
-                            id = cursor.getString(0),
-                            date = LocalDate.parse(cursor.getString(1)),
-                            name = cursor.getString(2),
-                            startTime = cursor.getInt(3).toLocalTime(),
-                            endTime = cursor.getInt(4).toLocalTime(),
-                            completionStatus = CompletionStatus.valueOf(cursor.getString(5)),
-                            note = cursor.nullableString(6),
-                        ),
-                    )
-                }
-            }
+        snapshot.phoneReceivedStudySessionId?.let { receivedId ->
+            db.update(TABLE_SYNC_STATE, ContentValues().apply { put(COLUMN_RECEIVED_SESSION_ID, receivedId) }, "$COLUMN_SETTINGS_ID = 1", null)
         }
-
-    private fun changedBlockPaths(previous: PlannedBlock?, updated: PlannedBlock): List<String> {
-        val values = listOf(
-            "date" to (previous?.date != updated.date),
-            "name" to (previous?.name != updated.name),
-            "startTime" to (previous?.startTime != updated.startTime),
-            "endTime" to (previous?.endTime != updated.endTime),
-            "completionStatus" to (previous?.completionStatus != updated.completionStatus),
-            "note" to (previous?.note != updated.note),
-        )
-        return values.filter { it.second }.map { "blocks.${updated.id}.${it.first}" }
+        db.delete("study_sessions", "state = ?", arrayOf(StudySessionState.REVIEWED.name))
+        snapshot.studyHistory.forEach { session -> saveSessionRow(db, session) }
+        writeFieldConflicts(db, snapshot.fieldConflicts)
+        writeSessionStartCandidates(db, snapshot.sessionStartCandidates)
     }
 
-    private fun PlannedBlock.toContentValues() = ContentValues().apply {
-        put(COLUMN_ID, id)
-        put(COLUMN_DATE, date.toString())
-        put(COLUMN_NAME, name.trim())
-        put(COLUMN_START_MINUTE, startTime.toMinuteOfDay())
-        put(COLUMN_END_MINUTE, endTime.toMinuteOfDay())
-        put(COLUMN_ACCESS_PROFILE, "ESSENTIALS_ONLY")
-        put(COLUMN_COMPLETION_STATUS, completionStatus.name)
-        if (note == null) putNull(COLUMN_NOTE) else put(COLUMN_NOTE, note)
+    private fun saveSessionRow(db: SQLiteDatabase, session: StudyTimerSession) {
+        val values = ContentValues().apply {
+            put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
+            put("task_id", session.taskId)
+            put("access_profile", session.accessProfile.name); put("started_at", session.startedAt.toEpochMilli())
+            put("profile_id", session.profileId)
+            put("profile_name", session.profileName)
+            put("allowed_packages", session.allowedPackages?.let { JSONArray(it.sorted()).toString() })
+            session.endedAt?.let { put("ended_at", it.toEpochMilli()) } ?: putNull("ended_at")
+            put("actual_ms", session.actualMillis); put("state", session.state.name)
+            session.completionStatus?.let { put("completion_status", it.name) } ?: putNull("completion_status")
+            put("note", session.note); put("remaining", session.remaining)
+            session.breakStartedAt?.let { put("break_started_at", it.toEpochMilli()) } ?: putNull("break_started_at")
+            put("break_duration_ms", session.breakDurationMillis); put("next_task", session.nextTask)
+        }
+        db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    private fun Int.toLocalTime() = LocalTime.of(this / 60, this % 60)
     private fun LocalTime.toMinuteOfDay() = hour * 60 + minute
     private fun android.database.Cursor.nullableString(column: Int) = if (isNull(column)) null else getString(column)
     private fun String.toPackageSet(): Set<String> = runCatching {
@@ -651,15 +950,17 @@ class FocusRepository(context: Context) : StudySessionStore {
         buildSet { for (index in 0 until json.length()) add(json.getString(index)) }
     }.getOrDefault(emptySet())
 
-    private class FocusDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    private class FocusDatabase(context: Context, inMemory: Boolean) : SQLiteOpenHelper(context, if (inMemory) null else DATABASE_NAME, null, DATABASE_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
             createPlanTables(db)
             createSyncTables(db)
             seedDomains(db)
             insertInitialSyncState(db)
             createStudySessionTable(db)
+            createAccessProfileTable(db)
             createFocusAreaTable(db)
             createAllowedAppsListTable(db)
+            createTaskTable(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -723,6 +1024,30 @@ class FocusRepository(context: Context) : StudySessionStore {
                 addColumnIfMissing(db, "study_sessions", "break_duration_ms", "INTEGER NOT NULL DEFAULT 0")
                 addColumnIfMissing(db, "study_sessions", "next_task", "TEXT NOT NULL DEFAULT ''")
             }
+            if (oldVersion < 8) {
+                db.insertWithOnConflict(
+                    TABLE_SYNC_CHANGES,
+                    null,
+                    ContentValues().apply { put(COLUMN_PATH, "studyHistory.import") },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+                db.execSQL("UPDATE $TABLE_SYNC_STATE SET $COLUMN_GENERATION = $COLUMN_GENERATION + 1, $COLUMN_PENDING = 1, $COLUMN_STATUS = 'PENDING' WHERE $COLUMN_SETTINGS_ID = 1")
+            }
+            if (oldVersion < 9) addColumnIfMissing(db, TABLE_SYNC_STATE, COLUMN_RECEIVED_SESSION_ID, "TEXT")
+            if (oldVersion < 10) {
+                addColumnIfMissing(db, TABLE_SYNC_STATE, COLUMN_FIELD_CONFLICTS, "TEXT NOT NULL DEFAULT '[]'")
+                addColumnIfMissing(db, TABLE_SYNC_STATE, COLUMN_SESSION_CANDIDATES, "TEXT NOT NULL DEFAULT '[]'")
+            }
+            if (oldVersion < 11) {
+                createAccessProfileTable(db)
+                addColumnIfMissing(db, "study_sessions", "profile_id", "TEXT")
+                addColumnIfMissing(db, "study_sessions", "profile_name", "TEXT NOT NULL DEFAULT 'Essentials only'")
+                addColumnIfMissing(db, "study_sessions", "allowed_packages", "TEXT")
+            }
+            if (oldVersion < 12) {
+                // Planned blocks no longer select phone access. Keep their scheduling data intact.
+                db.execSQL("UPDATE $TABLE_BLOCKS SET $COLUMN_ACCESS_PROFILE = 'ESSENTIALS_ONLY' WHERE $COLUMN_ACCESS_PROFILE != 'ESSENTIALS_ONLY'")
+            }
             if (oldVersion < 19) {
                 addColumnIfMissing(db, "study_sessions", "focus_area_id", "TEXT")
                 createFocusAreaTable(db)
@@ -730,6 +1055,15 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 20) migrateFocusAreaTable(db)
             if (oldVersion < 21) createFocusAreaTable(db)
             if (oldVersion < 22) migrateAllowedAppsLists(db)
+            if (oldVersion < 23) createTaskTable(db)
+            if (oldVersion < 24) addColumnIfMissing(db, "study_sessions", "task_id", "TEXT")
+        }
+
+        private fun createTaskTable(db: SQLiteDatabase) {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_TASKS (
+                id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+            )""")
         }
 
         private fun migrateFocusAreaTable(db: SQLiteDatabase) {
@@ -797,13 +1131,15 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         private fun createStudySessionTable(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE IF NOT EXISTS study_sessions (
-                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, duration_ms INTEGER NOT NULL,
+                id TEXT PRIMARY KEY NOT NULL, task_name TEXT NOT NULL, task_id TEXT, duration_ms INTEGER NOT NULL,
                 access_profile TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
                 actual_ms INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
                 completion_status TEXT, note TEXT NOT NULL DEFAULT '', remaining TEXT NOT NULL DEFAULT '',
                 break_started_at INTEGER, break_duration_ms INTEGER NOT NULL DEFAULT 0, next_task TEXT NOT NULL DEFAULT '',
-                focus_area_id TEXT, allowed_list_id TEXT NOT NULL DEFAULT 'essentials',
-                allowed_list_name TEXT NOT NULL DEFAULT 'Essentials', allowed_packages TEXT NOT NULL DEFAULT '[]')""")
+                profile_id TEXT, profile_name TEXT NOT NULL DEFAULT 'Essentials only',
+                allowed_packages TEXT NOT NULL DEFAULT '[]', focus_area_id TEXT,
+                allowed_list_id TEXT NOT NULL DEFAULT 'essentials',
+                allowed_list_name TEXT NOT NULL DEFAULT 'Essentials')""")
         }
 
         private fun createAllowedAppsListTable(db: SQLiteDatabase) {
@@ -814,24 +1150,45 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         private fun migrateAllowedAppsLists(db: SQLiteDatabase) {
             createAllowedAppsListTable(db)
+            createStudySessionTable(db)
+            createAccessProfileTable(db)
+            addColumnIfMissing(db, "study_sessions", "access_profile", "TEXT NOT NULL DEFAULT 'ESSENTIALS_ONLY'")
+            addColumnIfMissing(db, "study_sessions", "profile_id", "TEXT")
+            addColumnIfMissing(db, "study_sessions", "profile_name", "TEXT NOT NULL DEFAULT 'Essentials only'")
             addColumnIfMissing(db, "study_sessions", "allowed_list_id", "TEXT NOT NULL DEFAULT 'essentials'")
             addColumnIfMissing(db, "study_sessions", "allowed_list_name", "TEXT NOT NULL DEFAULT 'Essentials'")
             addColumnIfMissing(db, "study_sessions", "allowed_packages", "TEXT NOT NULL DEFAULT '[]'")
-            db.query("study_sessions", arrayOf("id", "access_profile"), "allowed_list_id = 'essentials'", null, null, null, null).use { cursor ->
+            db.query("access_profiles", arrayOf("id", "name", "packages"), null, null, null, null, null).use { cursor ->
                 while (cursor.moveToNext()) {
-                    val list = AllowedAppsList.fromLegacyAccessProfile(cursor.getString(1))
+                    db.insertWithOnConflict(TABLE_ALLOWED_APPS_LISTS, null, ContentValues().apply {
+                        put("id", cursor.getString(0))
+                        put("name", cursor.getString(1))
+                        put("package_names", cursor.getString(2))
+                    }, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+            }
+            db.query("study_sessions", arrayOf("id", "access_profile", "profile_id", "profile_name", "allowed_packages"), "allowed_list_id = 'essentials'", null, null, null, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val legacy = AllowedAppsList.fromLegacyAccessProfile(cursor.getString(1))
+                    val savedProfileId = if (cursor.isNull(2)) null else cursor.getString(2)
+                    val savedProfileName = if (cursor.isNull(3)) null else cursor.getString(3)
+                    val savedPackages = if (cursor.isNull(4)) null else cursor.getString(4)
                     db.update(
                         "study_sessions",
                         ContentValues().apply {
-                            put("allowed_list_id", list.id)
-                            put("allowed_list_name", list.name)
-                            put("allowed_packages", JSONArray(list.packageNames.sorted()).toString())
+                            put("allowed_list_id", savedProfileId ?: legacy.id)
+                            put("allowed_list_name", savedProfileName ?: legacy.name)
+                            put("allowed_packages", savedPackages ?: JSONArray(legacy.packageNames.sorted()).toString())
                         },
                         "id = ?",
                         arrayOf(cursor.getString(0)),
                     )
                 }
             }
+        }
+
+        private fun createAccessProfileTable(db: SQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS access_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, packages TEXT NOT NULL)")
         }
 
         private fun createFocusAreaTable(db: SQLiteDatabase) {
@@ -873,7 +1230,10 @@ class FocusRepository(context: Context) : StudySessionStore {
                     $COLUMN_GENERATION INTEGER NOT NULL,
                     $COLUMN_PENDING INTEGER NOT NULL,
                     $COLUMN_STATUS TEXT NOT NULL,
-                    $COLUMN_MESSAGE TEXT
+                    $COLUMN_MESSAGE TEXT,
+                    $COLUMN_RECEIVED_SESSION_ID TEXT,
+                    $COLUMN_FIELD_CONFLICTS TEXT NOT NULL DEFAULT '[]',
+                    $COLUMN_SESSION_CANDIDATES TEXT NOT NULL DEFAULT '[]'
                 )""".trimIndent(),
             )
             db.execSQL("CREATE TABLE IF NOT EXISTS $TABLE_SYNC_CHANGES ($COLUMN_PATH TEXT PRIMARY KEY NOT NULL)")
@@ -902,7 +1262,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 22
+            private const val DATABASE_VERSION = 24
         }
     }
 
@@ -911,6 +1271,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         const val TABLE_SETTINGS = "focus_settings"
         const val TABLE_DESKTOP_DOMAINS = "desktop_blocked_domains"
         const val TABLE_ALLOWED_APPS_LISTS = "allowed_apps_lists"
+        const val TABLE_TASKS = "tasks"
         const val TABLE_SYNC_STATE = "sync_state"
         const val TABLE_SYNC_CHANGES = "sync_changes"
         const val COLUMN_ID = "id"
@@ -933,6 +1294,9 @@ class FocusRepository(context: Context) : StudySessionStore {
         const val COLUMN_PENDING = "pending"
         const val COLUMN_STATUS = "status"
         const val COLUMN_MESSAGE = "message"
+        const val COLUMN_RECEIVED_SESSION_ID = "phone_received_session_id"
+        const val COLUMN_FIELD_CONFLICTS = "field_conflicts"
+        const val COLUMN_SESSION_CANDIDATES = "session_start_candidates"
         val BLOCK_COLUMNS = arrayOf(
             COLUMN_ID,
             COLUMN_DATE,

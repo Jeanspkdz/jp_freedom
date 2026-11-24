@@ -1,7 +1,6 @@
 package com.jp.freedom.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,10 +21,10 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +34,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.BlocklistValidation
@@ -64,6 +66,7 @@ import java.time.LocalTime
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onRerunOnboarding: () -> Unit = {},
     settings: FocusSettings,
     desktopBlockedDomains: List<String>,
     activeFocusBlock: Boolean,
@@ -75,11 +78,13 @@ fun SettingsScreen(
     exactAlarmsAllowed: Boolean,
     siteFilterEnabled: Boolean,
     dailyReviewReminderTime: String,
+    studyHistoryCount: Int,
     focusAreas: List<FocusArea>,
     notificationsAllowed: Boolean,
     onDailyReviewReminderTimeChange: (String) -> Unit,
-    onFocusAreasChange: (List<FocusArea>) -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onFocusAreasChange: (List<FocusArea>) -> Unit,
+    onClearStudyHistory: () -> Unit,
     onBack: () -> Unit,
     onSettingsChange: (FocusSettings) -> Unit,
     onDesktopDomainsChange: (List<String>) -> Unit,
@@ -94,10 +99,12 @@ fun SettingsScreen(
     var endpoint by rememberSaveable(syncConfiguration.endpoint) { mutableStateOf(syncConfiguration.endpoint) }
     var writeToken by remember { mutableStateOf("") }
     var newDomain by rememberSaveable { mutableStateOf("") }
-    var newFocusArea by rememberSaveable { mutableStateOf("") }
     var reminderDraft by rememberSaveable(dailyReviewReminderTime) { mutableStateOf(dailyReviewReminderTime) }
-    var showReminderTimePicker by remember { mutableStateOf(false) }
+    var newFocusArea by rememberSaveable { mutableStateOf("") }
+    var showReminderTimePicker by rememberSaveable { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
+    var domainError by remember { mutableStateOf<String?>(null) }
+    var confirmHistoryClear by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -118,6 +125,17 @@ fun SettingsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { contentPadding ->
+        if (confirmHistoryClear) {
+            AlertDialog(
+                onDismissRequest = { confirmHistoryClear = false },
+                title = { Text("Clear study history?") },
+                text = { Text("This removes synced study sessions and reviews from this phone and the shared record. Blocked websites stay unchanged.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmHistoryClear = false; onClearStudyHistory() }) { Text("Clear history") }
+                },
+                dismissButton = { TextButton(onClick = { confirmHistoryClear = false }) { Text("Cancel") } },
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -128,83 +146,78 @@ fun SettingsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Your study routine", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = onRerunOnboarding, modifier = Modifier.fillMaxWidth()) { Text("Rerun onboarding") }
                 Text(
-                    "Plan tomorrow and choose when the evening restriction starts.",
+                    "Set your daily study goal and the break after each session.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("01", "Planning")
+                SectionHeading("01", "Study routine")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsStepper(
-                            title = "Daily study-hours target",
-                            description = "Total hours to study each day.",
-                            value = settings.studyHoursTargetMinutes.hoursLabel(),
-                            decreaseLabel = "Decrease study-hours target",
-                            increaseLabel = "Increase study-hours target",
-                            decreaseEnabled = settings.studyHoursTargetMinutes > 30,
-                            increaseEnabled = settings.studyHoursTargetMinutes < 720,
-                            onDecrease = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes - 30)) },
-                            onIncrease = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes + 30)) },
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingsStepper(
-                            title = "Break after each session",
-                            description = "Take a break after this much study time.",
-                            value = "${settings.breakMinutes} min",
-                            decreaseLabel = "Shorten break",
-                            increaseLabel = "Lengthen break",
-                            decreaseEnabled = settings.breakMinutes > 1,
-                            increaseEnabled = settings.breakMinutes < 60,
-                            onDecrease = { onSettingsChange(settings.copy(breakMinutes = settings.breakMinutes - 1)) },
-                            onIncrease = { onSettingsChange(settings.copy(breakMinutes = settings.breakMinutes + 1)) },
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingsStepper(
-                            title = "Required blocks",
-                            description = "Number of study blocks to complete each day.",
-                            value = settings.requiredBlockCount.toString(),
-                            decreaseLabel = "Decrease minimum",
-                            increaseLabel = "Increase minimum",
-                            decreaseEnabled = settings.requiredBlockCount > 1,
-                            increaseEnabled = settings.requiredBlockCount < Int.MAX_VALUE,
-                            onDecrease = { onSettingsChange(settings.copy(requiredBlockCount = settings.requiredBlockCount - 1)) },
-                            onIncrease = { onSettingsChange(settings.copy(requiredBlockCount = settings.requiredBlockCount + 1)) },
-                        )
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Daily study-hours target", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(settings.studyHoursTargetMinutes.hoursLabel(), style = MaterialTheme.typography.displayMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes - 30)) }, enabled = settings.studyHoursTargetMinutes > 30) {
+                                Icon(Icons.Outlined.Remove, contentDescription = "Decrease study-hours target")
+                            }
+                            IconButton(onClick = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes + 30)) }, enabled = settings.studyHoursTargetMinutes < 720) {
+                                Icon(Icons.Outlined.Add, contentDescription = "Increase study-hours target")
+                            }
+                        }
+                        Text("Compare your recorded study time with this daily goal.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Break after each session", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("${settings.breakMinutes} min", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onSettingsChange(settings.copy(breakMinutes = settings.breakMinutes - 1)) }, enabled = settings.breakMinutes > 1) {
+                                Icon(Icons.Outlined.Remove, contentDescription = "Shorten break")
+                            }
+                            IconButton(onClick = { onSettingsChange(settings.copy(breakMinutes = settings.breakMinutes + 1)) }, enabled = settings.breakMinutes < 60) {
+                                Icon(Icons.Outlined.Add, contentDescription = "Lengthen break")
+                            }
+                        }
+                        Text("Phone restrictions pause after you save the required session review.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("02", "Phone protection")
+                SectionHeading("02", "Study history")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Cutoff time", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("If the plan is still incomplete, the evening restriction begins.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            SUPPORTED_EVENING_CUTOFFS.forEachIndexed { index, cutoff ->
-                                SegmentedButton(
-                                    selected = settings.eveningCutoff == cutoff,
-                                    onClick = { onSettingsChange(settings.copy(eveningCutoff = cutoff)) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = SUPPORTED_EVENING_CUTOFFS.size),
-                                ) { Text(cutoff.label()) }
-                            }
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("$studyHistoryCount reviewed sessions on this phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Study history stays available in reviews until you clear it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = { confirmHistoryClear = true }, enabled = studyHistoryCount > 0, modifier = Modifier.fillMaxWidth()) {
+                            Text("Clear study history")
                         }
                     }
                 }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionHeading("03", "Phone protection")
                 PermissionCard(
                     icon = Icons.Outlined.AppBlocking,
                     title = "Website filter in Chrome",
@@ -213,7 +226,7 @@ fun SettingsScreen(
                     description = if (siteFilterEnabled) {
                         "The filter applies your list to DNS queries sent through this VPN. It has not been verified to block every HTTPS connection to a site."
                     } else {
-                        "Filters DNS queries through a local VPN during blocks. It has not been verified to block every HTTPS connection to a site. Android will ask for permission to set up the VPN."
+                        "Filters DNS queries through a local VPN during study sessions. It has not been verified to block every HTTPS connection to a site. Android will ask for permission to set up the VPN."
                     },
                     actionLabel = if (siteFilterEnabled) "Manage in Settings" else "Turn on website filter",
                     onAction = onRequestSiteFilter,
@@ -226,20 +239,20 @@ fun SettingsScreen(
                     description = if (accessibilityEnabled) {
                         "Tally can keep allowed apps available and return other apps to your plan."
                     } else {
-                        "Turn on the accessibility service to restrict other apps during focus blocks or the evening restriction."
+                        "Turn on the accessibility service to restrict other apps during study sessions."
                     },
                     actionLabel = if (accessibilityEnabled) "Manage in Settings" else "Turn on in Settings",
                     onAction = onOpenAccessibilitySettings,
                 )
                 PermissionCard(
                     icon = Icons.Outlined.Alarm,
-                    title = "On-time block start",
+                    title = "Timer scheduling",
                     enabled = exactAlarmsAllowed,
                     status = if (exactAlarmsAllowed) "Available" else "Permission needed",
                     description = if (exactAlarmsAllowed) {
-                        "Android can start blocks and check the cutoff time on schedule."
+                        "Android can check when a study session ends on schedule."
                     } else {
-                        "Without this permission, Android may delay a block's start or the cutoff check."
+                        "Without this permission, Android may delay the timer completion check."
                     },
                     actionLabel = if (exactAlarmsAllowed) "View permission" else "Allow exact alarms",
                     onAction = onRequestExactAlarmAccess,
@@ -260,7 +273,7 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Your plans and settings are saved on this phone and stay available offline.",
+                            "Your settings and study sessions are saved on this phone and stay available offline.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -269,45 +282,28 @@ fun SettingsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("03", "Daily review reminder")
+                Text("Daily review reminder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Surface(
+                    onClick = { showReminderTimePicker = true },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Choose when the phone reminds you to review today's timer sessions. Default: 9:00 PM.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Surface(
-                            onClick = { showReminderTimePicker = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        "Reminder time (24-hour)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(reminderDraft, style = MaterialTheme.typography.bodyLarge)
-                                }
-                                Icon(
-                                    Icons.Outlined.Alarm,
-                                    contentDescription = "Choose reminder time",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Icon(Icons.Outlined.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Column(Modifier.weight(1f)) {
+                                Text("Reminder time", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(reminderDraft, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                             }
+                            Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         }
+                        Text("Review today's study sessions each evening. Default: 9:00 PM.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (!notificationsAllowed) {
@@ -410,11 +406,11 @@ fun SettingsScreen(
                 SectionHeading("06", "Sync with Chrome")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             "Your plan is saved on this phone first, then shared with Chrome through Neon.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -455,39 +451,35 @@ fun SettingsScreen(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Sync saved changes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    when (syncStatus) {
-                                        SyncStatus.NOT_CONFIGURED -> "Set up your sync key to get started."
-                                        SyncStatus.PENDING -> "Changes pending; they'll sync when connected."
-                                        SyncStatus.SYNCING -> "Syncing…"
-                                        SyncStatus.UP_TO_DATE -> "Plan synced with Chrome."
-                                        SyncStatus.CONFLICT_RESOLVED -> "Plan synced after merging changes."
-                                        SyncStatus.ERROR -> syncMessage ?: "Couldn't sync."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (syncStatus == SyncStatus.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Button(
-                                onClick = onSyncNow,
-                                enabled = syncConfiguration.hasWriteToken && syncStatus != SyncStatus.SYNCING,
-                                shape = RoundedCornerShape(50),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                            ) {
-                                Text("Sync now", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                            }
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Sync saved changes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (syncConfiguration.hasWriteToken) {
+                                "Sync the latest changes now. This uses the private key already saved on this phone; you do not need to enter it again."
+                            } else {
+                                "Save your private key once above. After that, you can sync changes here without entering it again."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            when (syncStatus) {
+                                SyncStatus.NOT_CONFIGURED -> "Set up your sync key to get started."
+                                SyncStatus.PENDING -> "Changes pending; they'll sync when connected."
+                                SyncStatus.SYNCING -> "Syncing…"
+                                SyncStatus.UP_TO_DATE -> "Plan synced with Chrome."
+                                SyncStatus.CONFLICT_RESOLVED -> "Plan synced after merging changes."
+                                SyncStatus.ERROR -> syncMessage ?: "Couldn't sync."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (syncStatus == SyncStatus.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(onClick = onSyncNow, enabled = syncConfiguration.hasWriteToken && syncStatus != SyncStatus.SYNCING, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sync changes now")
                         }
                         if (syncRevision >= 0) Text("Shared revision: $syncRevision", style = MaterialTheme.typography.bodySmall)
                         if (syncStatus == SyncStatus.ERROR && syncMessage?.startsWith("The review for ") == true) {
@@ -502,49 +494,58 @@ fun SettingsScreen(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(18.dp)) {
                         Text("Blocked websites in Chrome", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("You can also add websites during a block. Selected websites stay blocked until it ends.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "You can add websites during a session. Selected websites stay blocked until it ends.",
+                            modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (desktopBlockedDomains.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         desktopBlockedDomains.forEachIndexed { index, domain ->
                             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(domain, modifier = Modifier.weight(1f))
-                                Button(
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(domain, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                TextButton(
                                     onClick = { onDesktopDomainsChange(desktopBlockedDomains - domain) },
                                     enabled = !activeFocusBlock,
-                                    shape = RoundedCornerShape(50),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.secondary,
-                                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                                    ),
+                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                                 ) { Text("Remove") }
                             }
                         }
                         if (desktopBlockedDomains.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        OutlinedTextField(
-                            value = newDomain,
-                            onValueChange = { newDomain = it; formError = null },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Add domain") },
-                            placeholder = { Text("example.com") },
-                        )
-                        Button(onClick = {
-                            val domain = DesktopSiteBlocklist.normalize(newDomain)
-                            when (DesktopSiteBlocklist.validate(desktopBlockedDomains + domain)) {
-                                BlocklistValidation.Valid -> { onDesktopDomainsChange(desktopBlockedDomains + domain); newDomain = "" }
-                                BlocklistValidation.ActiveBlockLocked -> formError = "Selected websites can't be removed during a block."
-                                BlocklistValidation.DuplicateDomain -> formError = "That domain is already selected."
-                                BlocklistValidation.TooManyDomains -> formError = "The list supports up to 100 domains."
-                                is BlocklistValidation.InvalidDomain -> formError = "Enter a domain only, such as example.com."
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Add website") }
-                        formError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Add a website", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(
+                                value = newDomain,
+                                onValueChange = { newDomain = it; domainError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Domain") },
+                                placeholder = { Text("example.com") },
+                                isError = domainError != null,
+                                supportingText = domainError?.let { error -> { Text(error) } },
+                            )
+                            OutlinedButton(onClick = {
+                                val domain = DesktopSiteBlocklist.normalize(newDomain)
+                                when (DesktopSiteBlocklist.validate(desktopBlockedDomains + domain)) {
+                                    BlocklistValidation.Valid -> { onDesktopDomainsChange(desktopBlockedDomains + domain); newDomain = ""; domainError = null }
+                                    BlocklistValidation.ActiveBlockLocked -> domainError = "Selected websites can't be removed during a session."
+                                    BlocklistValidation.DuplicateDomain -> domainError = "That domain is already selected."
+                                    BlocklistValidation.TooManyDomains -> domainError = "The list supports up to 100 domains."
+                                    is BlocklistValidation.InvalidDomain -> domainError = "Enter a domain only, such as example.com."
+                                }
+                            }, modifier = Modifier.fillMaxWidth(), enabled = newDomain.isNotBlank()) { Text("Add website") }
+                        }
                     }
                 }
             }
@@ -554,58 +555,17 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionHeading(number: String, title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondary) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondary) {
             Text(
                 number,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondary,
             )
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun SettingsStepper(
-    title: String,
-    description: String,
-    value: String,
-    decreaseLabel: String,
-    increaseLabel: String,
-    decreaseEnabled: Boolean,
-    increaseEnabled: Boolean,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDecrease, enabled = decreaseEnabled) {
-                    Icon(Icons.Outlined.Remove, contentDescription = decreaseLabel)
-                }
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                IconButton(onClick = onIncrease, enabled = increaseEnabled) {
-                    Icon(Icons.Outlined.Add, contentDescription = increaseLabel)
-                }
-            }
-        }
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     }
 }
 

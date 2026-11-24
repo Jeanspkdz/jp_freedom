@@ -1,4 +1,4 @@
-import { getCurrentAndNext } from './policy.js';
+import { getActiveStudySession } from './policy.js';
 import { activeStudySession } from './study-session.js';
 
 export async function initializeBlockedPage({
@@ -7,13 +7,21 @@ export async function initializeBlockedPage({
   now = () => new Date(),
 } = {}) {
   const { lastValidSnapshot, lastStudySession, blockedVariant } = await chromeApi.storage.local.get(['lastValidSnapshot', 'lastStudySession', 'blockedVariant']);
-  const block = getCurrentAndNext(lastValidSnapshot, now()).current;
-  const timer = activeStudySession(lastStudySession, now()) ? lastStudySession : null;
-  documentRef.getElementById('blocked-activity').textContent = block?.name ?? (timer ? 'Study timer' : 'No active focus block');
+  const currentTime = now();
+  const snapshotSession = getActiveStudySession(lastValidSnapshot, currentTime);
+  const localSession = activeStudySession(lastStudySession, currentTime) ? lastStudySession : null;
+  const session = snapshotSession ?? (localSession ? {
+    taskName: localSession.taskName || 'Study timer',
+    endsAt: new Date(Date.parse(localSession.startedAt) + localSession.durationMillis).toISOString(),
+  } : null);
+  documentRef.getElementById('blocked-activity').textContent = session?.taskName ?? 'No active focus session';
   const plannedEnd = documentRef.getElementById('blocked-end');
-  documentRef.getElementById('blocked-end-row').hidden = !block && !timer;
-  plannedEnd.textContent = block ? block.endTime : timer
-    ? new Date(Date.parse(timer.startedAt) + timer.durationMillis).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+  const endRow = documentRef.getElementById('blocked-end-row');
+  if (endRow) endRow.hidden = !session;
+  else plannedEnd.hidden = !session;
+  plannedEnd.textContent = session
+    ? new Date(session.endsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : '';
   const variant = documentRef.getElementById('blocked-variant');
   const scene = documentRef.getElementById('blocked-scene');
   if (variant && scene) {

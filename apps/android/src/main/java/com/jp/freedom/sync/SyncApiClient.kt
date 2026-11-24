@@ -78,6 +78,7 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
 
     private fun encodeStudySession(session: StudyTimerSession) = JSONObject().apply {
         put("id", session.id); put("taskName", session.taskName)
+        put("taskId", session.taskId ?: JSONObject.NULL)
         put("startedAt", session.startedAt.toString()); put("durationMillis", session.durationMillis)
         put("allowedAppsListId", session.allowedAppsListId)
         put("allowedAppsListName", session.allowedAppsListName)
@@ -101,6 +102,7 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
         return StudyTimerSession(
         id = value.getString("id"), taskName = value.optString("taskName"),
         durationMillis = value.getLong("durationMillis"),
+        taskId = value.optString("taskId").takeIf { it.isNotBlank() && it != "null" },
         allowedAppsListId = value.optString("allowedAppsListId").ifBlank { legacy.id },
         allowedAppsListName = value.optString("allowedAppsListName").ifBlank { legacy.name },
         allowedAppPackages = packages,

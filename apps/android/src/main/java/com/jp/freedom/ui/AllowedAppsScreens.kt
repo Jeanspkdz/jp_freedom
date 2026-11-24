@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -81,7 +82,7 @@ fun AllowedAppsListsScreen(
             )
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
                     Text("Create list")
@@ -238,8 +239,15 @@ fun AllowedAppsListEditorScreen(
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val filteredApps = remember(installedApps, search) {
-        installedApps.filter { app ->
-            search.isBlank() || app.label.contains(search, ignoreCase = true) || app.packageName.contains(search, ignoreCase = true)
+        if (search.isBlank()) {
+            installedApps
+        } else {
+            val nameMatches = installedApps.filter { it.label.contains(search, ignoreCase = true) }
+            when {
+                nameMatches.isNotEmpty() -> nameMatches
+                '.' in search -> installedApps.filter { it.packageName.contains(search, ignoreCase = true) }
+                else -> emptyList()
+            }
         }
     }
     val nameValidation = AllowedAppsListPolicy.validate(name, lists, existingList?.id)
@@ -257,7 +265,7 @@ fun AllowedAppsListEditorScreen(
             )
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Button(
                     onClick = {
                         val list = AllowedAppsList(

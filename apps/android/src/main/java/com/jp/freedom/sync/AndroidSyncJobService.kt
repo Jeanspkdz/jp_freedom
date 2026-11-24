@@ -1,5 +1,6 @@
 package com.jp.freedom.sync
 
+import com.jp.freedom.BuildConfig
 import android.app.job.JobParameters
 import android.app.job.JobService
 import com.jp.freedom.data.FocusRepository
@@ -36,9 +37,10 @@ class AndroidSyncJobService : JobService() {
         private val syncLock = Any()
 
         /** Runs the same sync engine as the background job, without waiting for JobScheduler. */
-        fun syncNow(context: android.content.Context): Boolean = runSync(context.applicationContext)
+        fun syncNow(context: android.content.Context): Boolean = if (BuildConfig.USE_MOCK_DATA) false else runSync(context.applicationContext)
 
         fun resolveReviewConflict(context: android.content.Context, keepPhone: Boolean): Boolean {
+            if (BuildConfig.USE_MOCK_DATA) return false
             val appContext = context.applicationContext
             val configuration = SyncConfigurationStore(appContext).configuration()
             val token = SyncConfigurationStore(appContext).writeToken()
@@ -48,7 +50,7 @@ class AndroidSyncJobService : JobService() {
             return runSync(appContext)
         }
 
-        private fun runSync(context: android.content.Context): Boolean = synchronized(syncLock) {
+        private fun runSync(context: android.content.Context): Boolean = if (BuildConfig.USE_MOCK_DATA) false else synchronized(syncLock) {
             SyncEngine(context).run()
         }
     }

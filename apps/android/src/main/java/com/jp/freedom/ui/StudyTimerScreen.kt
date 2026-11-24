@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -45,8 +46,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,37 +59,54 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jp.freedom.domain.AllowedAppsList
 import com.jp.freedom.domain.FocusArea
-import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerPolicy
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.tasks.domain.Task
+import com.jp.freedom.tasks.domain.TaskStatus
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyTimerScreen(
     session: StudyTimerSession?, pendingReview: StudyTimerSession?,
     focusAreas: List<FocusArea>,
+    tasks: List<Task>,
     notificationPermissionDenied: Boolean,
     selectedAllowedAppsList: AllowedAppsList,
-    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?) -> Unit,
+    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, Task?) -> Unit,
+    onCreateTask: suspend (Task) -> Boolean,
     onOpenAllowedAppsLists: () -> Unit, onStop: () -> Unit,
     onResumeSession: () -> Unit,
     onOpenFocusAreaSettings: () -> Unit,
-    onReview: (String, SessionOutcome, String) -> Unit,
-    onEndBreak: (String) -> Unit,
+    onReview: (String, Boolean) -> Unit,
+    onStartRest: () -> Unit = {},
+    onSkipRest: () -> Unit = {},
+    onEndBreak: () -> Unit,
+    clock: () -> Instant = Instant::now,
 ) {
     var minutes by remember { mutableIntStateOf(60) }
     var showDurationPicker by remember { mutableStateOf(false) }
     var showStartConfirmation by remember { mutableStateOf(false) }
+    var showTaskPicker by remember { mutableStateOf(false) }
+    var showTaskCreation by remember { mutableStateOf(false) }
+    var selectedTaskId by remember { mutableStateOf<String?>(null) }
+    var newTaskTitle by remember { mutableStateOf("") }
+    var newTaskDescription by remember { mutableStateOf("") }
+    val createdTasks = remember { mutableStateListOf<Task>() }
+    val scope = rememberCoroutineScope()
+    var savingTask by remember { mutableStateOf(false) }
+    var taskSaveFailed by remember { mutableStateOf(false) }
+    val availableTasks = (tasks + createdTasks).distinctBy(Task::id).filter { it.status == TaskStatus.OPEN && !it.archived }
+    val selectedTask = availableTasks.firstOrNull { it.id == selectedTaskId }
     var focusAreaId by remember(pendingReview?.id) { mutableStateOf<String?>(pendingReview?.focusAreaId) }
-    var task by remember(pendingReview?.id) { mutableStateOf(pendingReview?.taskName.orEmpty()) }
     var note by remember(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
-    var status by remember(pendingReview?.id) { mutableStateOf<SessionOutcome?>(null) }
-    var nextTask by remember(session?.id) { mutableStateOf("") }
+    var completeTask by remember(pendingReview?.id) { mutableStateOf(false) }
+    LaunchedEffect(session?.id, pendingReview?.id) { selectedTaskId = null }
     var clockTick by remember { mutableIntStateOf(0) }
     val selectedMinutes = minutes
     val validDuration = selectedMinutes in 1..720
@@ -118,32 +138,31 @@ fun StudyTimerScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             when {
+                pendingReview?.state == StudySessionState.REST_OFFERED -> {
+                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Review saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Would you like to take a ${pendingReview.breakDurationMillis / 60_000} minute rest?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(onClick = onStartRest, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Start rest") }
+                    OutlinedButton(onClick = onSkipRest, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Skip rest") }
+                }
                 pendingReview != null -> {
-                    val now = remember(clockTick) { Instant.now() }
+                    val now = remember(clockTick) { clock() }
                     RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Session complete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("You studied ${pendingReview.actualMillis / 60_000} min. Save how it went to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("You studied ${pendingReview.actualMillis / 60_000} min. Add optional notes to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OutlinedTextField(task, { task = it }, label = { Text("Activity") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Text("How did it go?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    listOf(SessionOutcome.FINISHED, SessionOutcome.NOT_FINISHED).forEach { option ->
-                        val selected = status == option
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { status = option },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(if (selected) Icons.Filled.CheckCircle else Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(if (option == SessionOutcome.FINISHED) "Finished" else "Not finished", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
+                    Text(pendingReview.taskName.ifBlank { "No task" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (pendingReview.taskId != null) {
+                        Row(Modifier.fillMaxWidth().clickable { completeTask = !completeTask }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = completeTask, onCheckedChange = { completeTask = it })
+                            Text("Mark task complete")
                         }
                     }
                     OutlinedTextField(note, { note = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    Button(onClick = { status?.let { onReview(task.trim(), it, note) } }, enabled = task.isNotBlank() && status != null, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save review") }
+                    Button(onClick = { onReview(note, completeTask) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save review") }
                     if (!StudyTimerPolicy.remaining(pendingReview, now).isZero) {
                         OutlinedButton(onClick = onResumeSession, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
@@ -155,17 +174,16 @@ fun StudyTimerScreen(
                 }
 
                 session?.state == StudySessionState.BREAKING -> {
-                    val now = remember(clockTick) { Instant.now() }
+                    val now = remember(clockTick) { clock() }
                     val remainingTime = StudyTimerPolicy.breakRemaining(session, now)
                     StatusHero(icon = { Icon(Icons.Filled.PauseCircle, contentDescription = null) }, heading = "Take a break", detail = "Restrictions are paused during your break.")
                     TimerReadout("${remainingTime.toMinutes().toString().padStart(2, '0')}:${(remainingTime.seconds % 60).toString().padStart(2, '0')}", "Break remaining")
-                    OutlinedTextField(nextTask, { nextTask = it }, label = { Text("What will you work on next?") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Button(onClick = { onEndBreak(nextTask.trim()) }, enabled = nextTask.isNotBlank(), modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End break") }
-                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to plan") }
+                    Button(onClick = onEndBreak, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End rest") }
+                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to home") }
                 }
 
                 session != null -> {
-                    val now = remember(clockTick) { Instant.now() }
+                    val now = remember(clockTick) { clock() }
                     val remainingTime = StudyTimerPolicy.remaining(session, now)
                     val elapsedTime = Duration.ofMillis((session.durationMillis - remainingTime.toMillis()).coerceAtLeast(0))
                     StatusHero(icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) }, heading = session.taskName.ifBlank { "Session in progress" }, detail = "Keep going: your session keeps counting even when you leave the app.")
@@ -199,13 +217,13 @@ fun StudyTimerScreen(
                         }
                     }
                     Button(onClick = onStop, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End and review") }
-                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to plan") }
+                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to home") }
                 }
 
                 else -> {
                     RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 116.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("A block for you", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Focus session", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("Choose how much time you want to spend and start when you're ready.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Surface(
@@ -281,6 +299,14 @@ fun StudyTimerScreen(
                             }
                         }
                     }
+                    Text("Task", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(selectedTask?.title ?: "No task", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Optional. The task stays fixed for this session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(onClick = { showTaskPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose task") }
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Focus area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text("Manage", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onOpenFocusAreaSettings).padding(8.dp))
@@ -307,7 +333,7 @@ fun StudyTimerScreen(
                         Spacer(Modifier.size(10.dp))
                         Text("Start session")
                     }
-                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to plan") }
+                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to home") }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -335,12 +361,62 @@ fun StudyTimerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showStartConfirmation = false
-                    onStart(Duration.ofMinutes(selectedMinutes.toLong()), selectedAllowedAppsList, focusAreaId)
+                    onStart(Duration.ofMinutes(selectedMinutes.toLong()), selectedAllowedAppsList, focusAreaId, selectedTask)
                 }) { Text("Start session") }
             },
             dismissButton = {
                 TextButton(onClick = { showStartConfirmation = false }) { Text("Back") }
             },
+        )
+    }
+    if (showTaskPicker) {
+        AlertDialog(
+            onDismissRequest = { showTaskPicker = false },
+            title = { Text("Choose a task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { selectedTaskId = null; showTaskPicker = false }) { Text("No task") }
+                    availableTasks.forEach { task ->
+                        TextButton(onClick = { selectedTaskId = task.id; showTaskPicker = false }) {
+                            Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    TextButton(onClick = { showTaskPicker = false; showTaskCreation = true }) { Text("Create task") }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    if (showTaskCreation) {
+        AlertDialog(
+            onDismissRequest = { showTaskCreation = false },
+            title = { Text("Create task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newTaskTitle, { newTaskTitle = it }, label = { Text("Task title") }, singleLine = true)
+                    OutlinedTextField(newTaskDescription, { newTaskDescription = it }, label = { Text("Description (optional)") })
+                    if (taskSaveFailed) Text("Couldn't save the task. Try again.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newTaskTitle.isNotBlank() && !savingTask, onClick = {
+                    val task = Task(title = newTaskTitle.trim(), description = newTaskDescription.trim())
+                    scope.launch {
+                        savingTask = true
+                        val saved = onCreateTask(task)
+                        savingTask = false
+                        if (saved) {
+                            createdTasks += task
+                            selectedTaskId = task.id
+                            newTaskTitle = ""
+                            newTaskDescription = ""
+                            taskSaveFailed = false
+                            showTaskCreation = false
+                        } else taskSaveFailed = true
+                    }
+                }) { Text(if (savingTask) "Saving…" else "Create and select") }
+            },
+            dismissButton = { TextButton(onClick = { showTaskCreation = false }) { Text("Cancel") } },
         )
     }
 }
