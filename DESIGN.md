@@ -114,6 +114,8 @@ The Android app follows Material 3 for navigation, controls, and semantic color 
 
 ## Colors
 
+**Shared palette rule.** Daily review uses the same FocusTheme tokens as the rest of Android: navy backgrounds and panels, amber actions, and the established muted purple secondary for review progress and weekly bars. Use outlineVariant for tracks and borders and onSurfaceVariant for supporting text.
+
 The fixed dark palette pairs blue-black and slate surfaces with warm amber and medium purple accents.
 
 ### Primary

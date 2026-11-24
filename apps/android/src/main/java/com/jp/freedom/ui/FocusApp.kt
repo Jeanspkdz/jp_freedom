@@ -168,7 +168,7 @@ fun FocusApp(
     // Keep the shared timer current while the Android app stays open.
     LaunchedEffect(Unit) {
         while (isActive) {
-            if (com.jp.freedom.sync.SyncConfigurationStore(context).configuration().hasWriteToken) {
+            if (!com.jp.freedom.BuildConfig.USE_MOCK_DATA && com.jp.freedom.sync.SyncConfigurationStore(context).configuration().hasWriteToken) {
                 com.jp.freedom.sync.SyncScheduler.schedule(context)
             }
             delay(60_000)
@@ -177,6 +177,7 @@ fun FocusApp(
 
     LaunchedEffect(dayOffset, activityResumeVersion, refreshVersion, page) {
         while (isActive) {
+            if (!stateLoaded && com.jp.freedom.BuildConfig.USE_MOCK_DATA) delay(400)
             val wasResting = studySession?.state == com.jp.freedom.domain.StudySessionState.BREAKING
             val snapshot = withContext(Dispatchers.IO) {
                 val settings = repository.settings()
@@ -294,7 +295,8 @@ fun FocusApp(
     val exactAlarmsAllowed = remember(activityResumeVersion) {
         canScheduleExactAlarms(context)
     }
-    val syncNow: () -> Unit = {
+    val syncNow: () -> Unit = sync@{
+        if (com.jp.freedom.BuildConfig.USE_MOCK_DATA) return@sync
         scope.launch {
             syncState = syncState.copy(status = SyncStatus.SYNCING, message = null)
             val result = withContext(Dispatchers.IO) {
@@ -313,7 +315,8 @@ fun FocusApp(
     TallySplashHost(ready = stateLoaded, enabled = showLaunchSplash) {
     when (page) {
         AppPage.HOME -> HomeScreen(
-            date = LocalDate.now(),
+            date = selectedDate,
+            isTomorrowSelected = dayOffset == 1,
             studySessions = studySessions,
             activeStudySession = studySession,
             pendingSessionReview = pendingReview,
@@ -325,7 +328,9 @@ fun FocusApp(
                 if (studySession == null && pendingReview == null) selectedAllowedAppsList = AllowedAppsList.ESSENTIALS
                 page = if (pendingReview != null) AppPage.SESSION_REVIEW else AppPage.STUDY_TIMER
             },
-            onOpenDailyReview = { page = AppPage.DAILY_REVIEW },
+            onOpenDailyReview = { dailyReviewDate = selectedDate; page = AppPage.DAILY_REVIEW },
+            onSelectToday = { dayOffset = 0 },
+            onSelectTomorrow = { dayOffset = 1 },
         )
 
         AppPage.TASKS -> TasksScreen(
@@ -608,10 +613,11 @@ fun FocusApp(
             },
         )
 
-        AppPage.DAILY_REVIEW -> DailyReviewScreen(
+        AppPage.DAILY_REVIEW -> DailyReviewScreen(allSessions = studySessions,
             review = com.jp.freedom.domain.StudyTimerPolicy.dailyReview(
                 dailyReviewDate, java.time.ZoneId.systemDefault(), focusSettings.studyHoursTargetMinutes,
                 studySessions,
+                focusAreas = focusAreas,
             ),
             onBack = { page = AppPage.HOME },
             onResolveImportConflict = { phoneCopyId, keepPhoneVersion ->
@@ -700,4 +706,3 @@ private fun openExactAlarmSettings(context: Context) {
     }
     context.startActivity(intent)
 }
-

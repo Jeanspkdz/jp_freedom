@@ -144,7 +144,7 @@ object StudyTimerPolicy {
             .values
             .map { versions -> versions.firstOrNull { !it.id.endsWith("-phone-copy") } ?: versions.first() }
         val areaNames = focusAreas.associate { it.id to it.name }
-        val focusAreaMinutes = countedSessions
+        val recordedAreaMinutes = countedSessions
             .groupBy { session -> session.focusAreaId?.takeIf(areaNames::containsKey) }
             .mapNotNull { (areaId, groupedSessions) ->
                 val minutes = groupedSessions.sumOf { it.actualStudyMinutes(now) }
@@ -152,6 +152,10 @@ object StudyTimerPolicy {
                 FocusAreaMinutes(areaId, areaId?.let(areaNames::get) ?: "Unassigned", minutes)
             }
             .sortedWith(compareBy<FocusAreaMinutes> { it.focusAreaId == null }.thenBy { it.name })
+        val focusAreaMinutes = focusAreas.map { area ->
+            recordedAreaMinutes.firstOrNull { it.focusAreaId == area.id }
+                ?: FocusAreaMinutes(area.id, area.name, 0L)
+        } + recordedAreaMinutes.filter { it.focusAreaId == null }
         return DailyReview(
             date = date,
             sessions = todaysSessions,
