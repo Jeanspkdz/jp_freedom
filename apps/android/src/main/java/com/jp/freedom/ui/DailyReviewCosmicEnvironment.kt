@@ -23,7 +23,7 @@ import kotlin.random.Random
 /** Visual-only tuning; positions are proportions, velocities and parallax distances are dp. */
 internal data class CosmicEnvironmentStyle(
     val mainGalaxy: GalaxyStyle = GalaxyStyle(.60f, .30f, .59f, .48f, -37f, 4f, 1f, 29000),
-    val starCount: Int = 300,
+    val starCount: Int = 900,
     val cometIntervalSeconds: ClosedFloatingPointRange<Float> = 2f..6f,
     val maxComets: Int = 3,
     val parallaxX: Float = 14f,
@@ -144,7 +144,7 @@ internal fun CosmicBackground(
             EnvironmentStar(
                 if (clustered) (.25f + random.nextFloat()*.45f) else random.nextFloat(),
                 if (clustered) (.10f + random.nextFloat()*.32f) else random.nextFloat(),
-                .25f + random.nextFloat() * (if (i%3 == 2) .7f else .35f),
+                .30f + random.nextFloat() * (if (i%3 == 2) .7f else .35f),
                 random.nextFloat()*6.28f, .35f+random.nextFloat()*.8f,
                 .20f+random.nextFloat()*.5f, palette[random.nextInt(palette.size)], i%3,
             )
