@@ -150,8 +150,12 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                         3 -> {
                             val radius = unit * .19f
                             planet(textures[1], center, radius)
-                            val light = Offset(cos(rhythm.value * PI.toFloat() * 2) * radius, sin(rhythm.value * PI.toFloat() * 2) * radius)
-                            drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF080D1B).copy(alpha = .92f)), center + light, radius * 2f), radius, center)
+                            val angle = rhythm.value * PI.toFloat() * 2
+                            val daylight = (.5f - .5f * cos(angle)).coerceIn(0f, 1f)
+                            val light = Offset(cos(angle) * radius, sin(angle) * radius)
+                            drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF080D1B).copy(alpha = .96f - daylight * .35f)), center + light, radius * 2f), radius, center)
+                            drawCircle(Color(0xFF080D1B).copy(alpha = (1f - daylight) * .3f), radius, center)
+                            drawOval(Lavender.copy(alpha = .2f), center - Offset(unit * .34f, unit * .26f), Size(unit * .68f, unit * .52f), style = Stroke(.7.dp.toPx()))
                             marker(rhythm.value, unit * .34f, unit * .26f)
                         }
                         4 -> scale(zoom, zoom, center) {
