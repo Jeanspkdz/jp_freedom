@@ -1,0 +1,220 @@
+package com.jp.freedom.ui
+
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.*
+import kotlin.random.Random
+
+/** Visual-only tuning; positions are proportions, velocities and parallax distances are dp. */
+internal data class CosmicEnvironmentStyle(
+    val mainGalaxy: GalaxyStyle = GalaxyStyle(.60f, .30f, .59f, .48f, -37f, 1.0313f, 1f, 29000),
+    val starCount: Int = 300,
+    val cometIntervalSeconds: ClosedFloatingPointRange<Float> = 2f..6f,
+    val maxComets: Int = 3,
+    val parallaxX: Float = 14f,
+    val parallaxY: Float = 12f,
+)
+
+/** Plain targets are sampled by the drawing clock, without recomposing the review content. */
+internal class CosmicInteraction { var target = Offset.Zero }
+
+internal fun Modifier.cosmicParallax(interaction: CosmicInteraction): Modifier = pointerInput(interaction) {
+    try {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val finger = event.changes.firstOrNull { it.pressed }
+                interaction.target = if (finger == null) Offset.Zero else Offset(
+                    (finger.position.x / size.width * 2f - 1f).coerceIn(-1f, 1f),
+                    (finger.position.y / size.height * 2f - 1f).coerceIn(-1f, 1f),
+                )
+                // Observe only. The content keeps its scrolling, clicks and accessibility gestures.
+            }
+        }
+    } finally { interaction.target = Offset.Zero }
+}
+
+private val Starlight = Color(0xFFE9E1FF)
+private val SpaceLavender = Color(0xFFB39DDB)
+private data class EnvironmentStar(val x: Float, val y: Float, val radius: Float, val phase: Float, val frequency: Float, val opacity: Float, val color: Color, val layer: Int)
+private class Comet {
+    var born = -100f
+    var life = 2f
+    var x = 0f
+    var y = 0f
+    var vx = 0f
+    var vy = 0f
+    var trail = 60f
+    var brightness = 1f
+    var color = Starlight
+}
+
+/** A bounded pool; random parameters are sampled only when a comet is born. */
+private class CometSystem(private val count: Int, private val interval: ClosedFloatingPointRange<Float>) {
+    private val random = Random.Default
+    val particles = List(count) { Comet() }
+    private var next = random.nextFloat() * (interval.endInclusive - interval.start) + interval.start
+    private fun between(a: Float, b: Float) = a + random.nextFloat() * (b - a)
+    fun advance(time: Float, widthDp: Float, heightDp: Float) {
+        if (time < next) return
+        next = time + between(interval.start, interval.endInclusive)
+        val comet = particles.firstOrNull { time - it.born > it.life } ?: return
+        val rightToLeft = random.nextFloat() < .8f
+        comet.born = time
+        comet.life = between(1.8f, 3.3f)
+        comet.x = if (rightToLeft) widthDp + 12f else -12f
+        comet.y = between(.025f, .22f) * heightDp
+        comet.vx = between(150f, 250f) * if (rightToLeft) -1f else 1f
+        comet.vy = between(65f, 140f)
+        comet.trail = between(45f, 100f)
+        comet.brightness = between(.55f, .9f)
+        comet.color = if (random.nextFloat() < .12f) Color(0xFFF2F0EA) else Starlight
+    }
+}
+
+/** Smooth value noise and fBm are evaluated only while the cached cloud texture is generated. */
+private fun nebulaTexture(edge: Int): ImageBitmap {
+    fun noise(x: Float, y: Float): Float {
+        fun hash(a: Int, b: Int): Float {
+            val n = sin(a * 127.1 + b * 311.7 + 19) * 43758.5453
+            return (n - floor(n)).toFloat()
+        }
+        val ix = floor(x).toInt(); val iy = floor(y).toInt()
+        val u = (x - ix).let { it * it * (3 - 2 * it) }
+        val v = (y - iy).let { it * it * (3 - 2 * it) }
+        return (hash(ix, iy) * (1-u) + hash(ix+1, iy) * u) * (1-v) + (hash(ix, iy+1) * (1-u) + hash(ix+1, iy+1) * u) * v
+    }
+    val pixels = IntArray(edge * edge)
+    for (y in 0 until edge) for (x in 0 until edge) {
+        val nx = x.toFloat() / edge; val ny = y.toFloat() / edge
+        var frequency = 3f; var amplitude = .55f; var cloud = 0f
+        repeat(5) { cloud += noise(nx * frequency, ny * frequency) * amplitude; frequency *= 2f; amplitude *= .5f }
+        val edgeFade = (sin(nx * PI) * sin(ny * PI)).coerceAtLeast(0.0).toFloat()
+        val opacity = ((cloud - .32f).coerceAtLeast(0f) * edgeFade * 85).toInt().coerceIn(0, 55)
+        pixels[y*edge+x] = android.graphics.Color.argb(opacity, 55 + (cloud*25).toInt(), 42 + (ny*35).toInt(), 110 + (cloud*40).toInt())
+    }
+    return Bitmap.createBitmap(pixels, edge, edge, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+@Composable
+internal fun CosmicBackground(
+    modifier: Modifier = Modifier,
+    summary: Float = 0f,
+    style: CosmicEnvironmentStyle = CosmicEnvironmentStyle(),
+    interaction: CosmicInteraction = remember { CosmicInteraction() },
+) {
+    val reduced = rememberReducedMotion()
+    val owner = LocalLifecycleOwner.current
+    var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, _ -> active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    val context = LocalContext.current
+    val low = remember { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice }
+    val styles = remember(style, low) { listOf(
+        style.mainGalaxy.copy(density = if (low) 14000 else style.mainGalaxy.density),
+        GalaxyStyle(.14f, .135f, .105f, .55f, 35f, -.3f, .50f, 900),
+        GalaxyStyle(.89f, .785f, .115f, .4f, 50f, .2f, .29f, 800),
+        GalaxyStyle(.17f, .39f, .0475f, .6f, -15f, .15f, .13f, 350),
+    ) }
+    val galaxies = remember(styles, low) { styles.mapIndexed { i, galaxy -> GalaxyRenderer(galaxy, 42+i, textureEdge = if (i == 0) { if (low) 560 else 840 } else 256) } }
+    val nebula = remember(low) { nebulaTexture(if (low) 192 else 384) }
+    val stars = remember(style.starCount, low) {
+        val random = Random(84)
+        val palette = listOf(Starlight, Color(0xFFB4BED8), SpaceLavender, Color(0xFFB6C9EF), Color(0xFFF2F0EA))
+        List(if (low) style.starCount / 2 else style.starCount) { i ->
+            val clustered = i % 5 == 0
+            EnvironmentStar(
+                if (clustered) (.25f + random.nextFloat()*.45f) else random.nextFloat(),
+                if (clustered) (.10f + random.nextFloat()*.32f) else random.nextFloat(),
+                .25f + random.nextFloat() * (if (i%3 == 2) .7f else .35f),
+                random.nextFloat()*6.28f, .35f+random.nextFloat()*.8f,
+                .20f+random.nextFloat()*.5f, palette[random.nextInt(palette.size)], i%3,
+            )
+        }
+    }
+    val comets = remember(style.maxComets, style.cometIntervalSeconds, low) { CometSystem(if (low) 2 else style.maxComets, style.cometIntervalSeconds) }
+    var time by remember { mutableFloatStateOf(0f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    // Reading these frame values only inside Canvas invalidates drawing, not the review UI.
+    LaunchedEffect(active, reduced) {
+        if (reduced) { shift = Offset.Zero; return@LaunchedEffect }
+        if (!active) return@LaunchedEffect
+        var previous = withFrameNanos { it }
+        while (true) withFrameNanos { now ->
+            val dt = ((now-previous)/1_000_000_000f).coerceIn(0f, .05f)
+            previous = now
+            time += dt
+            shift += (interaction.target - shift) * (1 - exp(-dt*4f))
+        }
+    }
+    Canvas(modifier.clipToBounds()) {
+        val t = if (reduced) 0f else time
+        val movement = if (reduced) Offset.Zero else Offset(shift.x * style.parallaxX * density, shift.y * style.parallaxY * density)
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF05061C), Color(0xFF080C22), Color(0xFF071A2C))))
+        val nebulaShift = movement * .13f
+        drawImage(nebula, dstOffset = IntOffset(nebulaShift.x.toInt(), nebulaShift.y.toInt()), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+        fun starLayer(layer: Int) {
+            val depth = when (layer) { 0 -> .24f; 1 -> .47f; else -> .82f }
+            stars.forEachIndexed { index, star ->
+                if (star.layer != layer) return@forEachIndexed
+                val at = Offset(star.x*size.width, star.y*size.height) + movement*depth
+                val opacity = star.opacity * (if (reduced) .85f else .75f+.25f*sin(t*star.frequency+star.phase))
+                if (layer == 2 && index%19 == 2) {
+                    drawCircle(Brush.radialGradient(listOf(star.color.copy(alpha = opacity*.17f), Color.Transparent), at, 5*density), 5*density, at)
+                    drawLine(star.color.copy(alpha = opacity*.5f), at-Offset(3*density, 0f), at+Offset(3*density, 0f), .4f*density)
+                    drawLine(star.color.copy(alpha = opacity*.5f), at-Offset(0f, 3*density), at+Offset(0f, 3*density), .4f*density)
+                }
+                drawCircle(star.color.copy(alpha = opacity), star.radius*density, at)
+            }
+        }
+        starLayer(0)
+        for (index in 1 until galaxies.size) galaxies[index].draw(this, styles[index], t, movement * (.12f + index*.035f))
+        starLayer(1)
+        val float = if (reduced) 0f else sin(t*.18f)*2.5f*density
+        galaxies[0].draw(this, styles[0], t, movement+Offset(0f, float))
+        starLayer(2)
+        if (!reduced && active) {
+            comets.advance(t, size.width/density, size.height/density)
+            comets.particles.forEach { comet ->
+                val age = t-comet.born
+                if (age < 0f || age > comet.life) return@forEach
+                val fade = min((age/.25f).coerceIn(0f, 1f), ((comet.life-age)/.6f).coerceIn(0f, 1f)) * comet.brightness
+                val head = Offset((comet.x+comet.vx*age)*density, (comet.y+comet.vy*age)*density)
+                val velocity = Offset(comet.vx, comet.vy)
+                val direction = velocity / velocity.getDistance()
+                val end = head-direction*comet.trail*density
+                val trail = Brush.linearGradient(listOf(Color.Transparent, comet.color.copy(alpha = fade*.75f)), end, head)
+                drawLine(trail, end, head, 5*density, StrokeCap.Round, alpha = .10f)
+                drawLine(trail, end, head, 1.2f*density, StrokeCap.Round)
+                drawCircle(Brush.radialGradient(listOf(comet.color.copy(alpha = fade*.5f), Color.Transparent), head, 6*density), 6*density, head)
+                drawCircle(comet.color.copy(alpha = fade), 1.1f*density, head)
+                repeat(7) { index ->
+                    val fraction = (index+1)/8f
+                    val residual = head-direction*comet.trail*density*fraction + Offset(0f, sin(index*2.4f)*density*2)
+                    drawCircle(comet.color.copy(alpha = fade*(1-fraction)*.35f), .45f*density, residual)
+                }
+            }
+        }
+        // Continuous falloff protects the existing headline and action without adding a panel.
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, .36f to Color.Transparent, .62f to Color(0xB005061C), 1f to Color(0xE605061C)))
+        drawRect(Color(0xFF05061C).copy(alpha = summary*.68f))
+    }
+}

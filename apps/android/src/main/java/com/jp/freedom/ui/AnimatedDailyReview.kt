@@ -83,8 +83,9 @@ fun DailyReviewScreen(
     var entered by rememberSaveable(review.date.toString()) { mutableStateOf(false) }
     val reduced = !ValueAnimator.areAnimatorsEnabled()
     val transition by animateFloatAsState(if(entered) 1f else 0f,tween(if(reduced) 0 else 650),label="Enter universe")
-    Box(Modifier.fillMaxSize()) {
-        CosmicBackground(Modifier.fillMaxSize().graphicsLayer { scaleX=1f+transition*.06f; scaleY=scaleX },transition)
+    val cosmicInteraction = remember { CosmicInteraction() }
+    Box(Modifier.fillMaxSize().cosmicParallax(cosmicInteraction)) {
+        CosmicBackground(Modifier.fillMaxSize().graphicsLayer { scaleX=1f+transition*.06f; scaleY=scaleX },transition, interaction=cosmicInteraction)
         if(transition<1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha=1-transition }) {
             CosmicReviewIntro(review.date) { entered=true }
         }
