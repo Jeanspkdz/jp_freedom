@@ -9,3 +9,15 @@ coverage/
 !.env.example
 .neon/
 apps/chrome-extension/_metadata/
+
+# Local agent workspaces and generated visual QA artifacts
+.agents/
+.codex/
+.worktrees/
+.scratch/
+.tmp-visual-profile/
+artifacts/
+design-mockups/
+apps/android/.gradle-user-home/
+.impeccable/
+skills-lock.json
