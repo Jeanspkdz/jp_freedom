@@ -1,5 +1,7 @@
 package com.jp.freedom.data
 
+import com.jp.freedom.BuildConfig
+import com.jp.freedom.data.mocks.MockFocusData
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -61,7 +63,8 @@ data class LocalSyncBundle(val snapshot: SyncSnapshot, val state: PendingSyncSta
  */
 class FocusRepository(context: Context) : StudySessionStore {
     private val appContext = context.applicationContext
-    private val database = FocusDatabase(appContext)
+    private val mockMode = BuildConfig.USE_MOCK_DATA
+    private val database = FocusDatabase(appContext, inMemory = mockMode)
 
     fun accessProfiles(): List<SavedAccessProfile> = database.readableDatabase.query(
         "access_profiles", null, null, null, null, null, "name COLLATE NOCASE",
@@ -129,9 +132,16 @@ class FocusRepository(context: Context) : StudySessionStore {
 
     override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))
 
-    fun studySessions(): List<StudyTimerSession> = readStudySessions(database.readableDatabase)
+    fun studySessions(): List<StudyTimerSession> = if (mockMode) {
+        val areas = focusAreas()
+        MockFocusData.studySessions().mapIndexed { index, session ->
+            session.copy(focusAreaId = areas.getOrNull(if (areas.isEmpty()) 0 else index % areas.size)?.id)
+        } + readStudySessions(database.readableDatabase)
+    } else {
+        readStudySessions(database.readableDatabase)
+    }
 
-    fun tasks(): List<Task> = database.readableDatabase.query(
+    fun tasks(): List<Task> = if (mockMode) MockFocusData.tasks() else database.readableDatabase.query(
         TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
         null, null, null, null, "created_at ASC",
     ).use { cursor -> buildList {
@@ -145,6 +155,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     } }
 
     fun saveTask(task: Task): TaskSaveResult {
+        if (mockMode) return MockFocusData.saveTask(task)
         val title = task.title.trim()
         if (title.isBlank()) return TaskSaveResult.InvalidTitle
         val db = database.writableDatabase
@@ -162,6 +173,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun updateTask(task: Task): TaskMutationResult {
+        if (mockMode) return MockFocusData.updateTask(task)
         val title = task.title.trim()
         if (title.isBlank()) return TaskMutationResult.InvalidTitle
         val db = database.writableDatabase
@@ -193,6 +205,10 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     override fun completeTask(taskId: String): Boolean {
+        if (mockMode) {
+            val task = MockFocusData.tasks().firstOrNull { it.id == taskId } ?: return false
+            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED)) == TaskMutationResult.Saved
+        }
         val db = database.writableDatabase
         val updated = db.update(
             TABLE_TASKS,
@@ -235,11 +251,14 @@ class FocusRepository(context: Context) : StudySessionStore {
         }
     } }
 
-    fun focusAreas(): List<FocusArea> = database.readableDatabase.query(
+    fun focusAreas(): List<FocusArea> {
+        val savedAreas = database.readableDatabase.query(
         "focus_areas", arrayOf("id", "name"), null, null, null, null, "position ASC",
     ).use { cursor -> buildList {
         while (cursor.moveToNext()) add(FocusArea(cursor.getString(0), cursor.getString(1)))
     } }
+        return if (mockMode && savedAreas.isEmpty()) MockFocusData.focusAreas() else savedAreas
+    }
 
     fun allowedAppsLists(): List<AllowedAppsList> = database.readableDatabase.query(
         TABLE_ALLOWED_APPS_LISTS,
@@ -677,7 +696,9 @@ class FocusRepository(context: Context) : StudySessionStore {
         return applied
     }
 
-    private fun scheduleSync() = SyncScheduler.schedule(appContext)
+    private fun scheduleSync() {
+        if (!mockMode) SyncScheduler.schedule(appContext)
+    }
 
     private fun readSettings(db: SQLiteDatabase): FocusSettings = db.query(
         TABLE_SETTINGS,
@@ -929,7 +950,7 @@ class FocusRepository(context: Context) : StudySessionStore {
         buildSet { for (index in 0 until json.length()) add(json.getString(index)) }
     }.getOrDefault(emptySet())
 
-    private class FocusDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    private class FocusDatabase(context: Context, inMemory: Boolean) : SQLiteOpenHelper(context, if (inMemory) null else DATABASE_NAME, null, DATABASE_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
             createPlanTables(db)
             createSyncTables(db)

@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::repository.isInitialized && SyncConfigurationStore(applicationContext).configuration().hasWriteToken) {
+        if (!com.jp.freedom.BuildConfig.USE_MOCK_DATA && ::repository.isInitialized && SyncConfigurationStore(applicationContext).configuration().hasWriteToken) {
             SyncScheduler.schedule(this)
         }
         SiteFilterVpnService.startIfAuthorized(this)

@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Debug preview: set TALLY_USE_MOCK_DATA=true; omit it or set false to use the normal data store.
+val useMockData = providers.environmentVariable("TALLY_USE_MOCK_DATA")
+    .orNull
+    ?.equals("true", ignoreCase = true) == true
+
 android {
     namespace = "com.jp.freedom"
     compileSdk = 37
@@ -19,6 +24,16 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "USE_MOCK_DATA", useMockData.toString())
+        }
+        getByName("release") {
+            buildConfigField("boolean", "USE_MOCK_DATA", "false")
+        }
     }
 
     compileOptions {
