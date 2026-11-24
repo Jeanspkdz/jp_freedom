@@ -18,7 +18,7 @@ internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolea
         return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v
     }
     private val seedValue=seed.toDouble()
-    private val texture=run {
+    private val texture=if (!calm) OrganicGalaxyTexture.generate(textureEdge, style.density, seed) else run {
         val edge=textureEdge; val center=edge/2f; val extent=center-15f
         val bitmap=android.graphics.Bitmap.createBitmap(edge,edge,android.graphics.Bitmap.Config.ARGB_8888)
         val pixels=IntArray(edge*edge)
@@ -72,7 +72,7 @@ internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolea
             rotate(style.angle,Offset.Zero) {
                 scale(1f,style.inclination,Offset.Zero) {
                     val breath=if(calm) 1f else 1f+sin(time*.9f)*.025f
-                    drawCircle(Brush.radialGradient(listOf(lavender.copy(alpha=.12f*style.brightness*breath),Color.Transparent),Offset.Zero,radius),radius,Offset.Zero)
+                    drawCircle(Brush.radialGradient(listOf(lavender.copy(alpha=(if(calm) .12f else .018f)*style.brightness*breath),Color.Transparent),Offset.Zero,radius),radius,Offset.Zero)
                     rotate(time*style.speed,Offset.Zero) { drawImage(texture,dstOffset=androidx.compose.ui.unit.IntOffset(-radius.toInt(),-radius.toInt()),dstSize=androidx.compose.ui.unit.IntSize((radius*2).toInt(),(radius*2).toInt()),alpha=style.brightness,blendMode=BlendMode.Screen) }
                 }
             }
