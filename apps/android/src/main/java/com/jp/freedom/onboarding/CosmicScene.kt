@@ -215,8 +215,8 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                             }
                             marker(target.coerceAtMost(1f), unit * .44f, unit * .21f)
                             if (target > 1f) rotate(90f, center) {
-                                orbit(unit * .44f, unit * .21f)
-                                marker(target - 1f, unit * .44f, unit * .21f)
+                                orbit(unit * .24f, unit * .11f)
+                                marker(target - 1f, unit * .24f, unit * .11f)
                             }
                             marker(rhythm.value, unit * .47f, unit * .27f)
                         }
