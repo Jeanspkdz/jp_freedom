@@ -205,7 +205,6 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                     if (!saving) Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 12.dp).size(16.dp))
                 }
                 if (step == 0) Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) { Caption("Five simple steps · About a minute") }
-                if (step == 4) TextButton(onClick = { destination = false }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Go to home", color = colors.onSurfaceVariant) }
             }
                 }
         }
