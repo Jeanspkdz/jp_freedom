@@ -12,7 +12,7 @@
 ## Git Naming
 
 - Write commit messages using Conventional Commits: `<type>(<scope>): <short description>` or `<type>: <short description>` when no existing scope fits. Use a standard type such as `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`.
-- Name branches with a semantic prefix and a short kebab-case description, such as `feat/app-selection`, `fix/session-lock`, or `docs/commit-conventions`. Use an existing project-specific branch convention when one is documented.
+- Name branches with a semantic prefix and a short kebab-case description, such as `feat/app-selection`, `fix/session-lock`, or `docs/commit-conventions`. Branch names must never start with `codex` (including `codex/`).
 
 ## Architecture
 
