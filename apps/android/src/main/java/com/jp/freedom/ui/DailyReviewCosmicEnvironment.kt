@@ -22,7 +22,7 @@ import kotlin.random.Random
 
 /** Visual-only tuning; positions are proportions, velocities and parallax distances are dp. */
 internal data class CosmicEnvironmentStyle(
-    val mainGalaxy: GalaxyStyle = GalaxyStyle(.60f, .30f, .59f, .48f, -37f, 1.0313f, 1f, 29000),
+    val mainGalaxy: GalaxyStyle = GalaxyStyle(.60f, .30f, .59f, .48f, -37f, 4f, 1f, 29000),
     val starCount: Int = 300,
     val cometIntervalSeconds: ClosedFloatingPointRange<Float> = 2f..6f,
     val maxComets: Int = 3,
