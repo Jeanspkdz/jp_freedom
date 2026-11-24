@@ -31,7 +31,7 @@ internal fun CosmicReviewIntro(date:LocalDate,onEnter:()->Unit) {
         Text("Cada paso de hoy te acerca a tus estrellas.",color=muted,style=MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(28.dp))
         CelestialReviewButton(Modifier.align(Alignment.CenterHorizontally), onEnter)
-        Text("Toca para ver tu resumen",Modifier.align(Alignment.CenterHorizontally),color=Color(0xFFEEE6DD),fontSize=14.sp)
+        Text("Toca para ver tu resumen",Modifier.align(Alignment.CenterHorizontally),color=Color(0xFFEEE6DD),style=MaterialTheme.typography.bodyMedium,fontSize=14.sp)
         Spacer(Modifier.height(16.dp))
     }
 }
