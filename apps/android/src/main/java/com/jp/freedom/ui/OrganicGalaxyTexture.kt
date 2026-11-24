@@ -29,8 +29,8 @@ internal object OrganicGalaxyTexture {
         fun taper(r: Double): Double = (1-smooth(.66, 1.0, r)).pow(2.0)*exp(-r*1.25)
         fun color(r: Double, region: Double, detail: Double): Int {
             val outer = smooth(.15, .75, r)
-            val pink = smooth(.63, .79, region)*(1-smooth(.4,.9,r))
-            val blue = smooth(.28,.68,detail)*outer
+            val pink = smooth(.56, .74, region)*(1-smooth(.4,.9,r))
+            val blue = smooth(.22,.62,detail)*outer
             var red = 99.0 + 80*(1-outer) + 20*blue
             var green = 87.0 + 65*blue + 30*(1-outer)
             var b = 181.0 + 65*blue + 25*(1-outer)
@@ -47,19 +47,19 @@ internal object OrganicGalaxyTexture {
             val region = fbm(nx*4+11,ny*4+23)
             val cloud = fbm(nx*15+3,ny*15+9)
             val detail = noise(nx*61+19,ny*61+2)
-            val phase = atan2(ny,nx)-3.0*ln(r+.075)+(region-.5)*.8
-            val width = .065 + region*.17 + r*.035
+            val phase = atan2(ny,nx)-3.0*ln(r+.075)+(region-.5)*2.1
+            val width = .14 + region*.30 + r*.07
             val arm = exp(-(sin(phase)/width).pow(2))
             val gas = exp(-(sin(phase+.06)/(width*2.7)).pow(2))
             val secondary = exp(-(sin(phase+.60)/(width*1.4)).pow(2))*.13
-            val dust = exp(-(sin(phase+.16)/(.045+cloud*.045)).pow(2))
-            val fragmented = .20 + .80*smooth(.22,.78,cloud)
-            val light = (.018 + gas*.15 + arm*.52*fragmented + secondary*cloud)*(1-dust*.88)*taper(r)
+            val dust = exp(-(sin(phase+.16)/(.08+cloud*.10)).pow(2))
+            val fragmented = .03 + .97*smooth(.33,.72,cloud)
+            val light = (.018 + gas*.25*cloud + arm*.70*fragmented + secondary*cloud)*(1-dust*.58)*taper(r)
             // Dust lanes remove emitted light, never paint an opaque dark background.
             val halo = exp(-r*r/.16)*(.008+region*.018)*taper(r)
-            val violet = exp(-r*r/.010)*.20
-            val peach = exp(-r*r/.0015)*.62
-            val core = exp(-r*r/.00014)*.98
+            val violet = exp(-r*r/.018)*.22
+            val peach = exp(-r*r/.003)*.55
+            val core = exp(-r*r/.00060)*.95
             val rgb = color(r,region,detail)
             val total = light+halo+violet+peach+core
             if (total < .001) continue
@@ -76,7 +76,7 @@ internal object OrganicGalaxyTexture {
         repeat(particles) {
             val r = random.nextDouble().pow(.7)
             val arm = random.nextInt(2)*PI
-            val spread = if (random.nextFloat()<.20f) .70 else .08+r*.17
+            val spread = if (random.nextFloat()<.20f) .70 else .24+r*.33
             val angle = arm+3.0*ln(r+.075)+gaussian()*spread + (noise(r*9+2,arm+7)-.5)*.35
             val nx = cos(angle)*r; val ny = sin(angle)*r
             val cluster = fbm(nx*15+3,ny*15+9)
