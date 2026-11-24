@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,6 +53,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     date: LocalDate,
+    isTomorrowSelected: Boolean,
     studySessions: List<StudyTimerSession>,
     activeStudySession: StudyTimerSession?,
     pendingSessionReview: StudyTimerSession?,
@@ -55,6 +63,8 @@ fun HomeScreen(
     onOpenTasks: () -> Unit,
     onOpenStudyTimer: () -> Unit,
     onOpenDailyReview: () -> Unit,
+    onSelectToday: () -> Unit,
+    onSelectTomorrow: () -> Unit,
 ) {
     val actualMinutes = StudyTimerPolicy.dailyReview(
         date, ZoneId.systemDefault(), settings.studyHoursTargetMinutes, studySessions,
@@ -64,7 +74,10 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Tally", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MockDataBadge()
+                        IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -93,10 +106,32 @@ fun HomeScreen(
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val daySelectorColors = SegmentedButtonDefaults.colors(
+                activeContainerColor = MaterialTheme.colorScheme.primary,
+                activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+                activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = !isTomorrowSelected,
+                    onClick = onSelectToday,
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = daySelectorColors,
+                ) { Text("Today") }
+                SegmentedButton(
+                    selected = isTomorrowSelected,
+                    onClick = onSelectTomorrow,
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    colors = daySelectorColors,
+                ) { Text("Tomorrow") }
+            }
             Text(
-                "Today · ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))}",
+                date.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Medium,
             )
@@ -117,10 +152,50 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
-            TextButton(onClick = onOpenDailyReview, modifier = Modifier.align(Alignment.End)) { Text("Review day") }
-            TextButton(onClick = onOpenTasks, modifier = Modifier.align(Alignment.End)) { Text("Tasks") }
+            Text("${if (isTomorrowSelected) "Tomorrow's" else "Today's"} plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.EventNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                    Text("No study blocks planned", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            TextButton(onClick = onOpenDailyReview, modifier = Modifier.fillMaxWidth()) {
+                Text("Review day", modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TextButton(onClick = onOpenTasks, modifier = Modifier.fillMaxWidth()) {
+                Text("Tasks", modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (!accessibilityEnabled) {
-                Text("Enable accessibility in Settings to block distracting apps during a session.", style = MaterialTheme.typography.bodyMedium)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Enable accessibility in Settings to block distracting apps during a session.",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(onClick = onOpenSettings) { Text("Settings") }
+                    }
+                }
             }
         }
     }

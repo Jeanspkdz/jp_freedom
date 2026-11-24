@@ -1,23 +1,45 @@
 package com.jp.freedom.tasks.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +73,7 @@ fun TasksScreen(
     var selectedTaskId by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
+    var selectedFilter by remember { mutableStateOf(TaskListFilter.OPEN) }
     val scope = rememberCoroutineScope()
     val selectedTask = tasks.firstOrNull { it.id == selectedTaskId }
     val activeIds = sessions.asSequence()
@@ -66,13 +89,37 @@ fun TasksScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(selectedTask?.title ?: "Tasks") },
+                title = {
+                    Text(
+                        selectedTask?.title ?: "Tasks",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                actions = { com.jp.freedom.ui.MockDataBadge() },
                 navigationIcon = {
-                    TextButton(onClick = { if (selectedTask != null) selectedTaskId = null else onBack() }) {
-                        Text(if (selectedTask != null) "Tasks" else "Back")
+                    if (selectedTask != null) {
+                        TextButton(onClick = { selectedTaskId = null }) { Text("Tasks") }
+                    } else {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        }
                     }
                 },
             )
+        },
+        bottomBar = {
+            if (selectedTask == null) {
+                Button(
+                    onClick = { showCreateDialog = true },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Create task")
+                }
+            }
         },
     ) { padding ->
         if (selectedTask != null) {
@@ -91,31 +138,88 @@ fun TasksScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
             )
         } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { Text(if (tasks.isEmpty()) "No tasks yet" else "Open", style = MaterialTheme.typography.titleLarge) }
-                val openTasks = tasks.filter { it.status == TaskStatus.OPEN && !it.archived }
-                if (openTasks.isEmpty()) item { Text("No open tasks") }
-                items(openTasks, key = { it.id }) { task ->
-                    TaskCard(task, sessions, "Open", Modifier.clickable { selectedTaskId = task.id })
+            val openTasks = tasks.filter { it.status == TaskStatus.OPEN && !it.archived }
+            val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED && !it.archived }
+            val archivedTasks = tasks.filter { it.archived }
+            val taskGroups = mapOf(
+                TaskListFilter.OPEN to openTasks,
+                TaskListFilter.COMPLETED to completedTasks,
+                TaskListFilter.ARCHIVED to archivedTasks,
+            )
+            val visibleTasks = taskGroups.getValue(selectedFilter)
+
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TaskListFilter.entries.forEach { filter ->
+                        val count = taskGroups.getValue(filter).size
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text("${filter.label} $count") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                        )
+                    }
                 }
-                item { Text("Completed", style = MaterialTheme.typography.titleLarge) }
-                val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED && !it.archived }
-                if (completedTasks.isEmpty()) item { Text("No completed tasks") }
-                items(completedTasks, key = { it.id }) { task ->
-                    TaskCard(task, sessions, "Completed", Modifier.clickable { selectedTaskId = task.id })
-                }
-                item { Text("Archived", style = MaterialTheme.typography.titleLarge) }
-                val archivedTasks = tasks.filter { it.archived }
-                if (archivedTasks.isEmpty()) item { Text("No archived tasks") }
-                items(archivedTasks, key = { it.id }) { task ->
-                    TaskCard(task, sessions, "Archived", Modifier.clickable { selectedTaskId = task.id })
-                }
-                item {
-                    Button(onClick = { showCreateDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Create task")
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 112.dp),
+                ) {
+                    item {
+                        Text(
+                            when (selectedFilter) {
+                                TaskListFilter.OPEN -> "Up next"
+                                TaskListFilter.COMPLETED -> "Completed"
+                                TaskListFilter.ARCHIVED -> "Archived"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                    }
+                    if (visibleTasks.isEmpty()) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(if (selectedFilter == TaskListFilter.OPEN) "No tasks yet" else "Nothing here yet", style = MaterialTheme.typography.titleLarge)
+                                    Text(
+                                        if (selectedFilter == TaskListFilter.OPEN) "Create a task to get started." else "Tasks in this section will appear here.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(visibleTasks, key = { it.id }) { task ->
+                            TaskListCard(
+                                task = task,
+                                sessions = sessions,
+                                section = selectedFilter.label,
+                                locked = task.id in activeIds,
+                                onOpen = { selectedTaskId = task.id },
+                                onCheckedChange = { checked ->
+                                    val status = if (checked) TaskStatus.COMPLETED else TaskStatus.OPEN
+                                    scope.launch { onUpdateTask(task.copy(status = status)) }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -138,14 +242,55 @@ fun TasksScreen(
     }
 }
 
+private enum class TaskListFilter(val label: String) {
+    OPEN("Open"),
+    COMPLETED("Completed"),
+    ARCHIVED("Archived"),
+}
+
 @Composable
-private fun TaskCard(task: Task, sessions: List<StudyTimerSession>, section: String, modifier: Modifier = Modifier) {
+private fun TaskListCard(
+    task: Task,
+    sessions: List<StudyTimerSession>,
+    section: String,
+    locked: Boolean,
+    onOpen: () -> Unit,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     val minutes = sessions.filter { it.taskId == task.id }.sumOf { actualDurationMillis(it) } / 60_000
-    Card(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(task.title, style = MaterialTheme.typography.titleMedium)
-            if (task.description.isNotBlank()) Text(task.description, maxLines = 2)
-            Text("$section · ${formatDuration(Duration.ofMinutes(minutes))}", style = MaterialTheme.typography.bodySmall)
+    OutlinedCard(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                if (task.description.isNotBlank()) {
+                    Text(
+                        task.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
+                Text(
+                    "$section · ${formatDuration(Duration.ofMinutes(minutes))}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Checkbox(
+                checked = task.status == TaskStatus.COMPLETED,
+                onCheckedChange = onCheckedChange,
+                enabled = !locked && !task.archived,
+            )
         }
     }
 }
