@@ -24,7 +24,7 @@ repository, sync service, activity, and app UI.
 The five-step onboarding lives in `onboarding/`: welcome, daily target, focus areas,
 review reminder, and a configuration summary. Settings > Rerun onboarding opens
 it again with the saved configuration. The daily target keeps the existing default,
-accepts 30–720 minutes in 30-minute increments, and uses the existing focus-area
+accepts 30-1440 minutes in 30-minute increments, and uses the existing focus-area
 policy (up to two trimmed, case-insensitively unique names).
 
 Configuration is saved through `FocusRepository` and `DailyReviewReminder` before
