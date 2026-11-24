@@ -3,6 +3,7 @@ package com.jp.freedom.ui
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -160,7 +161,7 @@ internal fun CosmicBackground(
         if (reduced) { shift = Offset.Zero; return@LaunchedEffect }
         if (!active) return@LaunchedEffect
         var previous = withFrameNanos { it }
-        while (true) withFrameNanos { now ->
+        while (true) withInfiniteAnimationFrameNanos { now ->
             val dt = ((now-previous)/1_000_000_000f).coerceIn(0f, .05f)
             previous = now
             time += dt

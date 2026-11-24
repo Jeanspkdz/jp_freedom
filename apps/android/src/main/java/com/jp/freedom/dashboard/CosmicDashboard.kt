@@ -51,7 +51,7 @@ internal fun CosmicDashboard(
             GalaxyStyle(.13f,.40f,.115f,.45f,14.32f,.3f,.31f,700),
             GalaxyStyle(.16f,.10f,.065f,.40f,-28.65f,-.2f,.28f,500),
         ),
-        starCount = 550,
+        starCount = 350,
         cometIntervalSeconds = 10f..18f,
         maxComets = 2,
         parallaxX = 9f,
@@ -66,11 +66,11 @@ internal fun CosmicDashboard(
                 DashboardDaySelector(tomorrow, onToday, onTomorrow)
                 Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("YOUR JOURNEY", color = Color(0xFFB1A3DB), fontSize = 10.sp, letterSpacing = 2.1.sp)
-                        Text(date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)), Modifier.padding(top = 5.dp), color = DashboardWhite, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                        Text("YOUR JOURNEY", color = Color(0xFFB1A3DB), fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 2.1.sp)
+                        Text(date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)), Modifier.padding(top = 5.dp), color = DashboardWhite, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium)
                     }
                     Surface(color = Color(0xFF12192C).copy(alpha = .55f), shape = RoundedCornerShape(50), border = BorderStroke(.7.dp, DashboardLavender.copy(alpha = .16f))) {
-                        Text(date.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)), Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = DashboardSecondary, fontSize = 11.sp)
+                        Text(date.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)), Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = DashboardSecondary, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
@@ -80,14 +80,14 @@ internal fun CosmicDashboard(
                 Row(Modifier.fillMaxWidth().padding(bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (tomorrow) "Tomorrow's plan" else "Today's plan", Modifier.weight(1f), color = DashboardWhite, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     // Home currently has no planned-block model: preserve its real empty state.
-                    Text("0 study blocks", color = DashboardMuted, fontSize = 11.sp)
+                    Text("0 study blocks", color = DashboardMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 DashboardGlassCard {
                     Row(Modifier.padding(horizontal = 15.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DashboardIcon(Icons.AutoMirrored.Outlined.EventNote, DashboardLavender)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("No study blocks planned", color = DashboardWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("A little focus can take you far.", color = DashboardMuted, fontSize = 11.sp)
+                            Text("No study blocks planned", color = DashboardWhite, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+                            Text("A little focus can take you far.", color = DashboardMuted, fontSize = 11.sp, lineHeight = 16.sp)
                         }
                     }
                 }
@@ -95,8 +95,8 @@ internal fun CosmicDashboard(
                     Row(Modifier.padding(vertical = 16.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DashboardIcon(Icons.Outlined.Checklist, DashboardGold)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Tasks", color = DashboardWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Organize your next steps", color = DashboardMuted, fontSize = 11.sp)
+                            Text("Tasks", color = DashboardWhite, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+                            Text("Organize your next steps", color = DashboardMuted, fontSize = 11.sp, lineHeight = 16.sp)
                         }
                         Icon(Icons.Outlined.ChevronRight, null, Modifier.size(19.dp), tint = DashboardGold)
                     }
@@ -104,17 +104,17 @@ internal fun CosmicDashboard(
                 HorizontalDivider(color = DashboardLavender.copy(alpha = .12f), thickness = .7.dp)
                 if (!accessibilityEnabled) {
                     Surface(color = Color(0xFF171A2C).copy(alpha = .67f), shape = RoundedCornerShape(14.dp), border = BorderStroke(.7.dp, DashboardLavender.copy(alpha = .16f)), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                        Row(Modifier.padding(start = 13.dp, end = 5.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.padding(start = 13.dp, end = 5.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             Icon(Icons.Outlined.Shield, null, Modifier.size(19.dp), tint = DashboardSecondary)
                             Text("Enable accessibility to block distracting apps during a session.", Modifier.weight(1f), color = DashboardSecondary, fontSize = 11.sp, lineHeight = 17.sp)
-                            TextButton(onClick = onSettings, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Settings", color = DashboardGold, fontSize = 11.sp, fontWeight = FontWeight.Medium) }
+                            TextButton(onClick = onSettings, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Settings", color = DashboardGold, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium) }
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
             }
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("MAKE TIME FOR WHAT MATTERS", color = DashboardMuted, fontSize = 10.sp, letterSpacing = 1.3.sp)
+                Text("MAKE TIME FOR WHAT MATTERS", color = DashboardMuted, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 1.3.sp)
                 Spacer(Modifier.height(12.dp))
                 DashboardStartButton(sessionAction, onSession)
             }

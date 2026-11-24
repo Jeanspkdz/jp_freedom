@@ -58,7 +58,7 @@ internal fun dashboardPhase(period: Int, reduced: Boolean): State<Float> {
 
 @Composable
 internal fun DashboardHeader(onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(27.dp)) {
             val r = size.minDimension * .34f
             drawCircle(Brush.radialGradient(listOf(DashboardLavender.copy(alpha = .28f), Color.Transparent)), r)
@@ -68,7 +68,7 @@ internal fun DashboardHeader(onSettings: () -> Unit) {
                 drawCircle(DashboardGold, 1.5.dp.toPx(), Offset(size.width*.88f, size.height*.36f))
             }
         }
-        Text("Tally", Modifier.padding(start = 9.dp), color = DashboardWhite, fontSize = 27.sp, fontWeight = FontWeight(650), letterSpacing = (-.7).sp)
+        Text("Tally", Modifier.padding(start = 9.dp), color = DashboardWhite, fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight(650), letterSpacing = (-.7).sp)
         Canvas(Modifier.padding(start = 4.dp).size(5.dp)) { drawCircle(DashboardGold) }
         Spacer(Modifier.weight(1f))
         MockDataBadge()
@@ -93,7 +93,7 @@ internal fun DashboardDaySelector(tomorrow: Boolean, onToday: () -> Unit, onTomo
                         drawCircle(Brush.radialGradient(listOf(DashboardGold.copy(alpha = .4f), Color.Transparent)), 5.dp.toPx())
                         drawCircle(DashboardGold)
                     }
-                    Text(title, color = if (selected) DashboardLavender else DashboardMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = if (selected) DashboardLavender else DashboardMuted, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -144,14 +144,14 @@ internal fun OrbitalStudyProgress(minutes: Int, goal: Int, onDailyReview: () -> 
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(clockTime(minutes), color = DashboardWhite, fontSize = 53.sp, fontWeight = FontWeight(450), letterSpacing = (-2).sp, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
-            Text("STUDIED", color = DashboardSecondary, fontSize = 10.sp, letterSpacing = 3.sp)
+            Text(clockTime(minutes), color = DashboardWhite, fontSize = 53.sp, lineHeight = 60.sp, fontWeight = FontWeight(450), letterSpacing = (-2).sp, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
+            Text("STUDIED", color = DashboardSecondary, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(10.dp))
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 append("of ")
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFCB89)))
                 append(clockTime(goal)); pop(); append(" daily goal")
-            }, color = DashboardSecondary, fontSize = 12.sp)
+            }, color = DashboardSecondary, fontSize = 12.sp, lineHeight = 18.sp)
         }
     }
 }
@@ -166,7 +166,10 @@ internal fun DashboardStartButton(label: String, onStart: () -> Unit) {
     Box(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }) {
         Canvas(Modifier.matchParentSize()) {
             val at = center
-            drawOval(Brush.radialGradient(listOf(DashboardGold.copy(alpha = if (pressed) .17f else .09f), Color.Transparent), at, size.width*.55f), topLeft = Offset(-15.dp.toPx(),-12.dp.toPx()), size = Size(size.width+30.dp.toPx(),size.height+24.dp.toPx()))
+            val radius = size.width*.55f
+            scale(1f, .22f, at) {
+                drawCircle(Brush.radialGradient(listOf(DashboardGold.copy(alpha = if (pressed) .17f else .09f), Color.Transparent), at, radius), radius, at)
+            }
         }
         Surface(onClick = onStart, interactionSource = source, color = Color.Transparent, shape = RoundedCornerShape(17.dp), border = BorderStroke(.7.dp, Color(0xFFFFD8A3).copy(alpha = .65f)), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Box(Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFFFCE92),Color(0xFFFFBD75)))).drawWithContent {
@@ -181,7 +184,7 @@ internal fun DashboardStartButton(label: String, onStart: () -> Unit) {
             }.padding(horizontal = 18.dp, vertical = 17.dp), contentAlignment = Alignment.Center) {
                 Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Icon(Icons.Outlined.School, null, Modifier.size(20.dp), tint = Color(0xFF342314))
-                    Text(label, color = Color(0xFF342314), fontSize = 15.sp, fontWeight = FontWeight(650))
+                    Text(label, color = Color(0xFF342314), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(650))
                 }
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.align(Alignment.CenterEnd).size(16.dp), tint = Color(0xFF342314))
             }
