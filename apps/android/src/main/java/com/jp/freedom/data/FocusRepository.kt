@@ -13,6 +13,7 @@ import com.jp.freedom.domain.AllowedAppsListValidation
 import com.jp.freedom.domain.BlocklistValidation
 import com.jp.freedom.domain.DEFAULT_DESKTOP_BLOCKED_DOMAINS
 import com.jp.freedom.domain.DesktopSiteBlocklist
+import com.jp.freedom.domain.MAX_STUDY_HOURS_TARGET_MINUTES
 import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.FocusAreaPolicy
@@ -721,7 +722,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             FocusSettings(
                 requiredBlockCount = cursor.getInt(0).coerceAtLeast(1),
                 eveningCutoff = LocalTime.of(cursor.getInt(1) / 60, cursor.getInt(1) % 60),
-                studyHoursTargetMinutes = cursor.getInt(2).coerceIn(30, 720),
+                studyHoursTargetMinutes = cursor.getInt(2).coerceIn(30, MAX_STUDY_HOURS_TARGET_MINUTES),
                 breakMinutes = cursor.getInt(3).coerceIn(1, 60),
             )
         }.getOrDefault(FocusSettings())

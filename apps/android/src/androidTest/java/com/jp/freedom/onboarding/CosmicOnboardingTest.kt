@@ -39,7 +39,7 @@ class CosmicOnboardingTest {
         DailyReviewReminder.saveTime(context, originalTime)
         context.getSharedPreferences("onboarding", 0).edit().putBoolean("complete", originalComplete).commit()
     }
-    private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun click(text: String) = compose.onNodeWithText(text).performClick()
     private fun capture(name: String) {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("tally.").performScrollTo()
@@ -89,6 +89,28 @@ class CosmicOnboardingTest {
         assertTrue(context.getSharedPreferences("onboarding", 0).getBoolean("complete", false))
         assertNull(repository.activeStudySession())
     }
+
+    @Test fun sixteenHourTargetPersistsAndFooterStaysAtBottom() {
+        repository.saveSettings(originalSettings.copy(studyHoursTargetMinutes = 720))
+        var completed = false
+        compose.setContent { FocusTheme { OnboardingScreen(repository, true, {}, { completed = true }) } }
+        click("Get started")
+        repeat(8) { compose.onNodeWithContentDescription("Increase daily target").performClick() }
+        compose.onNodeWithText("12–24h").assertExists()
+        capture("16-hours")
+        click("Continue")
+        click("Continue")
+        click("Continue")
+        val actionBounds = compose.onNodeWithText("Go to home").fetchSemanticsNode().boundsInRoot
+        val screenBounds = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("Footer should stay near the bottom", screenBounds.bottom - actionBounds.bottom < screenBounds.height * .12f)
+        compose.onNodeWithText("16h").assertExists()
+        capture("footer")
+        click("Go to home")
+        compose.waitUntil(10_000) { completed }
+        assertEquals(960, FocusRepository(context).settings().studyHoursTargetMinutes)
+    }
+
     @Test fun homeCompletionAllowsEmptyAreasAndNativeTimeSelection() {
         var destination: Boolean? = null
         compose.setContent { FocusTheme { OnboardingScreen(repository, true, {}, { destination = it }) } }

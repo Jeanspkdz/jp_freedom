@@ -135,17 +135,27 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                     }
                     when (scene) {
                         1 -> {
-                            val radius = unit * .245f
+                            val radius = unit * .27f
+                            fun timeOrbit(progress: Float, angle: Float, opacity: Float) {
+                                rotate(angle, center) {
+                                    scale(1f, .76f, center) {
+                                        repeat(48) { tick ->
+                                            val a = (tick / 48f * 2f * PI - PI / 2).toFloat()
+                                            val length = if (tick % 4 == 0) 6.dp.toPx() else 3.dp.toPx()
+                                            val tint = if (tick / 48f < progress) Lavender else Color(0xFF34415D)
+                                            drawLine(tint.copy(alpha = opacity), center + Offset(cos(a), sin(a)) * (radius - 5.dp.toPx()), center + Offset(cos(a), sin(a)) * (radius - 5.dp.toPx() - length), 1.dp.toPx())
+                                        }
+                                        drawCircle(Lavender.copy(alpha = .18f * opacity), radius, center, style = Stroke(1.dp.toPx()))
+                                        drawArc(Lavender.copy(alpha = opacity), -90f, progress * 360f, false, center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
+                                        if (progress > 0f) marker(progress, radius, radius)
+                                    }
+                                }
+                            }
+                            // Each perpendicular plane carries twelve hours; the first stays full.
+                            if (target > 1f) timeOrbit((target - 1f).coerceIn(0f, 1f), 65f, 1f)
+                            timeOrbit(target.coerceIn(0f, 1f), -25f, 1f)
                             planet(textures[0], center, unit * .15f)
                             drawCircle(Color(0xFF10182B).copy(alpha = .35f), unit * .15f, center)
-                            repeat(48) { tick ->
-                                val a = (tick / 48f * 2f * PI - PI / 2).toFloat()
-                                val length = if (tick % 4 == 0) 6.dp.toPx() else 3.dp.toPx()
-                                drawLine(if (tick / 48f < target) Lavender else Color(0xFF34415D), center + Offset(cos(a), sin(a)) * (radius - 5.dp.toPx()), center + Offset(cos(a), sin(a)) * (radius - 5.dp.toPx() - length), 1.dp.toPx())
-                            }
-                            drawCircle(Lavender.copy(alpha = .18f), radius, center, style = Stroke(1.dp.toPx()))
-                            drawArc(Lavender, -90f, target * 360f, false, center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
-                            marker(target, radius, radius)
                         }
                         2 -> {
                             areas.forEachIndexed { index, _ ->
@@ -202,7 +212,11 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                                     }
                                 }
                             }
-                            marker(target, unit * .44f, unit * .21f)
+                            marker(target.coerceAtMost(1f), unit * .44f, unit * .21f)
+                            if (target > 1f) rotate(90f, center) {
+                                orbit(unit * .44f, unit * .21f)
+                                marker(target - 1f, unit * .44f, unit * .21f)
+                            }
                             marker(rhythm.value, unit * .47f, unit * .27f)
                         }
                     }
@@ -247,7 +261,7 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
         }
         if (step == 1) {
             Text("0", Modifier.align(Alignment.TopCenter).padding(top = 5.dp), color = Color(0xFFB4BED8), fontSize = 8.sp)
-            Text("12h", Modifier.align(Alignment.CenterEnd).padding(end = 38.dp).offset(y = (-14).dp), color = Color(0xFFB4BED8), fontSize = 8.sp)
+            Text(if (minutes > 720) "12–24h" else "12h", Modifier.align(Alignment.CenterEnd).padding(end = 38.dp).offset(y = (-14).dp), color = Color(0xFFB4BED8), fontSize = 8.sp)
         }
         if (step == 3) {
             Text("00", Modifier.align(Alignment.TopCenter), color = Color(0xFFB4BED8), fontSize = 8.sp)

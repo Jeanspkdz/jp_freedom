@@ -42,3 +42,6 @@ Run `connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.clas
 for validation, back navigation, native time selection, final destinations, and
 persistence. These tests restore the settings and categories they change and write
 five screen captures to the target app's external files directory.
+
+Daily targets above twelve hours fill a second perpendicular twelve-hour orbit.
+Onboarding actions remain anchored below the scrollable content, above system/IME insets.

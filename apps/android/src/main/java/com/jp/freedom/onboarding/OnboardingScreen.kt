@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jp.freedom.data.FocusRepository
 import com.jp.freedom.domain.FocusArea
+import com.jp.freedom.domain.MAX_STUDY_HOURS_TARGET_MINUTES
 import com.jp.freedom.domain.FocusAreaPolicy
 import com.jp.freedom.enforcement.DailyReviewReminder
 import com.jp.freedom.ui.TimeWheelPickerDialog
@@ -95,7 +96,8 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
             val sceneHeight = if (maxHeight < 700.dp) 200.dp else 240.dp
-            Column(Modifier.widthIn(max = 520.dp).fillMaxSize().align(Alignment.TopCenter).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 14.dp, bottom = 16.dp)) {
+            Column(Modifier.widthIn(max = 520.dp).fillMaxSize().align(Alignment.TopCenter).padding(horizontal = 24.dp)) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(25.dp)) {
                         drawCircle(colors.secondary, size.minDimension * .36f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
@@ -147,10 +149,10 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { minutes -= 30 }, enabled = minutes > 30) { Icon(Icons.Outlined.Remove, "Decrease daily target") }
                                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text(formatDuration(minutes), fontSize = 32.sp, fontWeight = FontWeight.Bold) }
-                                        IconButton(onClick = { minutes += 30 }, enabled = minutes < 720) { Icon(Icons.Outlined.Add, "Increase daily target") }
+                                        IconButton(onClick = { minutes += 30 }, enabled = minutes < MAX_STUDY_HOURS_TARGET_MINUTES) { Icon(Icons.Outlined.Add, "Increase daily target") }
                                     }
-                                    Slider(value = minutes.toFloat(), onValueChange = { minutes = (kotlin.math.round(it / 30f).toInt() * 30).coerceIn(30, 720) }, valueRange = 30f..720f, steps = 22)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Caption("30 min"); Caption("12 hours") }
+                                    Slider(value = minutes.toFloat(), onValueChange = { minutes = (kotlin.math.round(it / 30f).toInt() * 30).coerceIn(30, MAX_STUDY_HOURS_TARGET_MINUTES) }, valueRange = 30f..MAX_STUDY_HOURS_TARGET_MINUTES.toFloat(), steps = 46)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Caption("30 min"); Caption("24 hours") }
                                 }
                                 Caption("You can change this anytime in Settings.")
                             }
@@ -195,7 +197,8 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                         }
                     }
                 }
-                Spacer(Modifier.height(28.dp))
+                }
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
                 failure?.let { Text(it, color = colors.error) }
                 Button(onClick = { if (step < 4) step++ else destination = true }, enabled = !saving, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(if (saving) "Preparing your space…" else if (step == 0) "Get started" else if (step == 4) "Start first session" else "Continue", fontWeight = FontWeight.SemiBold)
@@ -204,6 +207,7 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                 if (step == 0) Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) { Caption("Five simple steps · About a minute") }
                 if (step == 4) TextButton(onClick = { destination = false }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Go to home", color = colors.onSurfaceVariant) }
             }
+                }
         }
     }
     if (picker) TimeWheelPickerDialog("Daily review reminder", time, { picker = false }, { timeMinute = it.toSecondOfDay() / 60; picker = false })

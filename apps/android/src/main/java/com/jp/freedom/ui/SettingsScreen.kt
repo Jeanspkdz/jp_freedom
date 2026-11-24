@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import com.jp.freedom.domain.MAX_STUDY_HOURS_TARGET_MINUTES
 import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.BlocklistValidation
@@ -169,7 +170,7 @@ fun SettingsScreen(
                             IconButton(onClick = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes - 30)) }, enabled = settings.studyHoursTargetMinutes > 30) {
                                 Icon(Icons.Outlined.Remove, contentDescription = "Decrease study-hours target")
                             }
-                            IconButton(onClick = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes + 30)) }, enabled = settings.studyHoursTargetMinutes < 720) {
+                            IconButton(onClick = { onSettingsChange(settings.copy(studyHoursTargetMinutes = settings.studyHoursTargetMinutes + 30)) }, enabled = settings.studyHoursTargetMinutes < MAX_STUDY_HOURS_TARGET_MINUTES) {
                                 Icon(Icons.Outlined.Add, contentDescription = "Increase study-hours target")
                             }
                         }
