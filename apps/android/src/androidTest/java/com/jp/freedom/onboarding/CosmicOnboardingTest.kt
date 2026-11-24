@@ -41,7 +41,6 @@ class CosmicOnboardingTest {
     }
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
     private fun capture(name: String) {
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("tally.").performScrollTo()
         compose.waitForIdle()
