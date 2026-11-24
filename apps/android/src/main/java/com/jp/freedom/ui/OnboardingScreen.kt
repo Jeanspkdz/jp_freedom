@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -90,7 +91,8 @@ fun OnboardingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Tally", fontWeight = FontWeight.SemiBold) },
+                title = { Text("Tally", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                 actions = { TextButton(onClick = onSkip) { Text("Skip setup") } },
             )
         },
@@ -114,32 +116,32 @@ fun OnboardingScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     when (visiblePhase) {
                         0 -> {
-                            OnboardingArtwork()
-                            Text("A little more room for what matters.", style = MaterialTheme.typography.labelLarge, color = colors.primary, fontWeight = FontWeight.Bold)
-                            Text("Welcome to Tally", style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                            RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 180.dp)
+                            Text("Make room for\nwhat matters.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("Make a plan, protect your focus, and see the study time you build—one day at a time.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                            PreviewCard(targetMinutes, focusAreas)
+                            Text("Choose your goal. Name your focus. Start small.", style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
                         }
                         1 -> {
+                            Text("A goal that fits your day", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("Choose a daily study goal that fits the life you already have.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                                     Text("DAILY STUDY-HOURS TARGET", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         IconButton(onClick = { onTargetChange(targetMinutes - 30) }, enabled = targetMinutes > 30) { Icon(Icons.Outlined.Remove, contentDescription = "Decrease target") }
-                                        Text(targetMinutes.targetLabel(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.displaySmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = colors.primary, textAlign = TextAlign.Center)
+                                        Text(targetMinutes.targetLabel(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.displaySmall, fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, color = colors.primary, textAlign = TextAlign.Center)
                                         IconButton(onClick = { onTargetChange(targetMinutes + 30) }, enabled = targetMinutes < 720) { Icon(Icons.Outlined.Add, contentDescription = "Increase target") }
                                     }
                                     Text("From 30 minutes to 12 hours. Change it in Settings whenever your routine shifts.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                                    PreviewCard(targetMinutes, focusAreas)
                                 }
                             }
                         }
                         2 -> {
+                            Text("What are you working toward?", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("What do you want your focus to make room for? Add a few areas and see them appear in your review.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(value = focusAreaDraft, onValueChange = onFocusAreaDraftChange, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Focus area") }, placeholder = { Text("e.g. Biology") })
-                                IconButton(onClick = onAddFocusArea, enabled = focusAreaDraft.isNotBlank()) { Icon(Icons.Outlined.Add, contentDescription = "Add focus area") }
+                                IconButton(onClick = onAddFocusArea, enabled = focusAreaDraft.isNotBlank() && focusAreas.size < 2) { Icon(Icons.Outlined.Add, contentDescription = "Add focus area") }
                             }
                             if (focusAreas.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 focusAreas.forEach { area -> FilterChip(selected = true, onClick = {}, label = { Text(area) }) }
@@ -147,14 +149,17 @@ fun OnboardingScreen(
                             ReviewPreviewCard(focusAreas)
                         }
                         3 -> {
+                            Text("A moment to look back.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("Set a rhythm that respects your day. You can adjust any of this in Settings later.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     OutlinedTextField(reminderDraft, { reminderDraft = it.filter { c -> c.isDigit() || c == ':' }.take(5); onReminderTimeChange(reminderDraft) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Daily review reminder (HH:mm)") }, supportingText = { Text("A gentle nudge to look back on your day.") })
                                 }
                             }
                         }
                         else -> {
+                            RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 140.dp)
+                            Text("Ready when you are.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("Your routine is ready. Take one small step now, then keep shaping the plan as you go.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                             PreviewCard(targetMinutes, focusAreas)
                             ReviewPreviewCard(focusAreas)
@@ -176,7 +181,7 @@ private fun ReviewPreviewCard(focusAreas: List<String>) {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = colors.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("YOUR REVIEW", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
-            Text("Today, in focus", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+            Text("Today, in focus", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold)
             Text("Study time by focus area", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             if (focusAreas.isEmpty()) Text("Your focus areas will show here as you build study time.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             else focusAreas.forEachIndexed { index, area ->
@@ -223,7 +228,7 @@ private fun PreviewCard(targetMinutes: Int, focusAreas: List<String>) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("YOUR DAY, IN FOCUS", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1.5 h", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                Text("1.5 h", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold)
                 Text("of ${targetMinutes.targetLabel()}", modifier = Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
             LinearProgressIndicator(progress = { (90f / targetMinutes.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp), color = colors.primary, trackColor = colors.surfaceVariant)
