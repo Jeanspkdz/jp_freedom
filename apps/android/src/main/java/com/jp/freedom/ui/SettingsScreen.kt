@@ -66,6 +66,7 @@ import java.time.LocalTime
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onRerunOnboarding: () -> Unit = {},
     settings: FocusSettings,
     desktopBlockedDomains: List<String>,
     activeFocusBlock: Boolean,
@@ -351,6 +352,7 @@ fun SettingsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onRerunOnboarding, modifier = Modifier.fillMaxWidth()) { Text("Rerun onboarding") }
                 SectionHeading("05", "Focus areas")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
