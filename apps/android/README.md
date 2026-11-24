@@ -18,3 +18,27 @@ To remove mock preview support, delete `src/main/java/com/jp/freedom/data/mocks/
 and `src/main/java/com/jp/freedom/ui/MockDataBadge.kt`, then remove the
 `TALLY_USE_MOCK_DATA` BuildConfig setup and the mock-mode branches in the
 repository, sync service, activity, and app UI.
+
+## Cosmic onboarding
+
+The five-step onboarding lives in `onboarding/`: welcome, daily target, focus areas,
+review reminder, and a configuration summary. Settings > Rerun onboarding opens
+it again with the saved configuration. The daily target keeps the existing default,
+accepts 30–720 minutes in 30-minute increments, and uses the existing focus-area
+policy (up to two trimmed, case-insensitively unique names).
+
+Configuration is saved through `FocusRepository` and `DailyReviewReminder` before
+the existing `onboarding/complete` preference is committed. Draft values and the
+current step survive activity recreation. Completion opens Home or the existing
+session preparation screen; it never starts a timer. Notification permission is
+requested only through the reminder screen's explicit action.
+
+The scenes reuse the cached galaxy renderer and procedurally shaded planet
+textures. Animation is scoped to the scene, pauses outside the resumed lifecycle,
+uses fewer particles on low-memory devices, and respects Android's Remove animations
+setting. Pointer observation does not consume scroll gestures.
+
+Run `connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jp.freedom.onboarding.CosmicOnboardingTest`
+for validation, back navigation, native time selection, final destinations, and
+persistence. These tests restore the settings and categories they change and write
+five screen captures to the target app's external files directory.
