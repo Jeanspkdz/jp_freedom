@@ -24,7 +24,7 @@ private val gold=Color(0xFFFFC582)
 private val lavender=Color(0xFFBDADFA)
 
 /** Seeded geometry is cached; each galaxy is transformed as one drawing layer. */
-private class GalaxyRenderer(style:GalaxyStyle,seed:Int) {
+internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolean=false) {
     private fun noise(x:Double,y:Double):Double {
         fun hash(a:Int,b:Int):Double { val n=sin(a*127.1+b*311.7+seedValue)*43758.5453; return n-floor(n) }
         val ix=floor(x).toInt(); val iy=floor(y).toInt()
@@ -33,7 +33,7 @@ private class GalaxyRenderer(style:GalaxyStyle,seed:Int) {
     }
     private val seedValue=seed.toDouble()
     private val texture=run {
-        val edge=840; val center=420f; val extent=405f
+        val edge=if(calm) 512 else 840; val center=edge/2f; val extent=center-15f
         val bitmap=android.graphics.Bitmap.createBitmap(edge,edge,android.graphics.Bitmap.Config.ARGB_8888)
         val pixels=IntArray(edge*edge)
         // Multi-frequency density field: luminous arms and offset absorbing dust lanes.
@@ -66,14 +66,14 @@ private class GalaxyRenderer(style:GalaxyStyle,seed:Int) {
             val x=cos(angle)*r; val y=sin(angle)*r
             val n=noise(x*17+4,y*17+9)*.56+noise(x*48,y*48)*.29+noise(x*121,y*121)*.15
             val warm=r<.18; val bright=random.nextFloat()>.993f
-            val color=when { warm->0xFFFFD39E.toInt(); n>.64->0xFFFF6EDE.toInt(); n<.4->0xFF5B84FF.toInt(); else->0xFF91B0FF.toInt() }
+            val color=if(calm) { if(warm) 0xFFF2F0EA.toInt() else if(n>.5) 0xFFB39DDB.toInt() else 0xFF839EDD.toInt() } else when { warm->0xFFFFD39E.toInt(); n>.64->0xFFFF6EDE.toInt(); n<.4->0xFF5B84FF.toInt(); else->0xFF91B0FF.toInt() }
             val alpha=((.16+random.nextDouble()*.8)*exp(-r*.9)*(.4+n)*255).toInt().coerceIn(0,255)
             paint.color=(color and 0x00FFFFFF) or (alpha shl 24)
             val radius=if(bright) 1.2f+random.nextFloat()*1.8f else .35f+random.nextFloat()*.9f
             canvas.drawCircle(center+(x*extent).toFloat(),center+(y*extent).toFloat(),radius,paint)
             if(bright) { paint.alpha=45; canvas.drawCircle(center+(x*extent).toFloat(),center+(y*extent).toFloat(),radius*3,paint) }
         }
-        paint.shader=android.graphics.RadialGradient(center,center,94f,intArrayOf(0xFFFFFDEF.toInt(),0xFFFFEAC2.toInt(),0xB0FFB168.toInt(),0x00FFB168),floatArrayOf(0f,.12f,.38f,1f),android.graphics.Shader.TileMode.CLAMP)
+        paint.shader=android.graphics.RadialGradient(center,center,94f,if(calm) intArrayOf(0xFFF2F0EA.toInt(),0xFFEBDDFF.toInt(),0xB0B39DDB.toInt(),0x00B39DDB) else intArrayOf(0xFFFFFDEF.toInt(),0xFFFFEAC2.toInt(),0xB0FFB168.toInt(),0x00FFB168),floatArrayOf(0f,.12f,.38f,1f),android.graphics.Shader.TileMode.CLAMP)
         paint.alpha=255
         canvas.drawCircle(center,center,94f,paint)
         bitmap.asImageBitmap()

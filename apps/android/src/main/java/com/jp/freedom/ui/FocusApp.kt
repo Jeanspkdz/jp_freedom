@@ -99,11 +99,6 @@ fun FocusApp(
     var page by rememberSaveable {
         mutableStateOf(if (initialBlockedReason != null) AppPage.BLOCKED else if (context.getSharedPreferences("onboarding", 0).getBoolean("complete", false)) AppPage.HOME else AppPage.ONBOARDING)
     }
-    var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
-    var onboardingDraft by rememberSaveable { mutableStateOf("") }
-    var wakingStart by rememberSaveable { mutableStateOf("07:00") }
-    var wakingEnd by rememberSaveable { mutableStateOf("22:00") }
-    var restDay by rememberSaveable { mutableStateOf(java.time.DayOfWeek.SUNDAY) }
     var dayOffset by rememberSaveable { mutableIntStateOf(0) }
     var refreshVersion by remember { mutableIntStateOf(0) }
     var focusSettings by remember { mutableStateOf(FocusSettings()) }
@@ -286,12 +281,12 @@ fun FocusApp(
         if (stateLoaded && page == AppPage.BLOCKED && !currentPolicyBlocked) page = AppPage.HOME
     }
 
-    BackHandler(enabled = page != AppPage.HOME) {
+    BackHandler(enabled = page != AppPage.HOME && page != AppPage.ONBOARDING) {
         page = when (page) {
             AppPage.SETTINGS, AppPage.BLOCKED, AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW, AppPage.DAILY_REVIEW, AppPage.TASKS -> AppPage.HOME
             AppPage.ALLOWED_APPS_LISTS -> allowedAppsListsReturnPage
             AppPage.ALLOWED_APPS_LIST_EDITOR -> AppPage.ALLOWED_APPS_LISTS
-            AppPage.ONBOARDING -> { onboardingStep = (onboardingStep - 1).coerceAtLeast(0); AppPage.ONBOARDING }
+            AppPage.ONBOARDING -> AppPage.ONBOARDING
             AppPage.HOME -> AppPage.HOME
         }
     }
@@ -321,37 +316,17 @@ fun FocusApp(
 
     TallySplashHost(ready = stateLoaded, enabled = showLaunchSplash) {
     when (page) {
-        AppPage.ONBOARDING -> OnboardingScreen(
-            step = onboardingStep, targetMinutes = focusSettings.studyHoursTargetMinutes,
-            focusAreas = focusAreas.map { it.name }, focusAreaDraft = onboardingDraft,
-            wakingStart = wakingStart, wakingEnd = wakingEnd, restDay = restDay,
-            reminderTime = dailyReviewReminderTime,
-            onTargetChange = { value ->
-                focusSettings = focusSettings.copy(studyHoursTargetMinutes = value.coerceIn(30, 720))
-                scope.launch { withContext(Dispatchers.IO) { repository.saveSettings(focusSettings) } }
+        AppPage.ONBOARDING -> if (stateLoaded) com.jp.freedom.onboarding.OnboardingScreen(
+            repository = repository,
+            notificationsAllowed = notificationsAllowed,
+            onRequestNotifications = requestNotificationPermission,
+            onComplete = { prepareSession ->
+                refreshVersion++
+                page = if (prepareSession) {
+                    selectedAllowedAppsList = AllowedAppsList.ESSENTIALS
+                    if (pendingReview != null) AppPage.SESSION_REVIEW else AppPage.STUDY_TIMER
+                } else AppPage.HOME
             },
-            onFocusAreaDraftChange = { onboardingDraft = it },
-            onAddFocusArea = {
-                val name = onboardingDraft.trim().take(40)
-                if (name.isNotEmpty() && focusAreas.size < 2 && focusAreas.none { it.name.equals(name, true) }) {
-                    focusAreas = focusAreas + FocusArea(java.util.UUID.randomUUID().toString(), name)
-                    onboardingDraft = ""
-                    scope.launch { withContext(Dispatchers.IO) { repository.saveFocusAreas(focusAreas) } }
-                }
-            },
-            onWakingStartChange = { wakingStart = it }, onWakingEndChange = { wakingEnd = it },
-            onRestDayChange = { restDay = it },
-            onReminderTimeChange = { value ->
-                runCatching { java.time.LocalTime.parse(value) }.onSuccess {
-                    dailyReviewReminderTime = value
-                    com.jp.freedom.enforcement.DailyReviewReminder.saveTime(context, it)
-                }
-            },
-            onBack = { onboardingStep = (onboardingStep - 1).coerceAtLeast(0) },
-            onContinue = { onboardingStep = (onboardingStep + 1).coerceAtMost(4) },
-            onCreateBlock = { context.getSharedPreferences("onboarding", 0).edit().putBoolean("complete", true).apply(); page = AppPage.HOME },
-            onStartTimer = { context.getSharedPreferences("onboarding", 0).edit().putBoolean("complete", true).apply(); page = AppPage.STUDY_TIMER },
-            onSkip = { context.getSharedPreferences("onboarding", 0).edit().putBoolean("complete", true).apply(); page = AppPage.HOME },
         )
         AppPage.HOME -> HomeScreen(
             date = selectedDate,
@@ -395,7 +370,7 @@ fun FocusApp(
         )
 
         AppPage.SETTINGS -> SettingsScreen(
-            onRerunOnboarding = { onboardingStep = 0; page = AppPage.ONBOARDING },
+            onRerunOnboarding = { page = AppPage.ONBOARDING },
             settings = focusSettings,
             desktopBlockedDomains = desktopBlockedDomains,
             activeFocusBlock = currentPolicyBlocked,

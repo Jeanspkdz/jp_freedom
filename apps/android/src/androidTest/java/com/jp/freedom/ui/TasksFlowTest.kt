@@ -53,6 +53,9 @@ class TasksFlowTest {
                     )
                 } else {
                     HomeScreen(
+                        isTomorrowSelected = false,
+                        onSelectToday = {},
+                        onSelectTomorrow = {},
                         date = LocalDate.of(2026, 11, 20),
                         studySessions = emptyList(),
                         activeStudySession = null,

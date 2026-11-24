@@ -128,6 +128,13 @@ class FocusRepository(context: Context) : StudySessionStore {
 
     fun settings(): FocusSettings = readSettings(database.readableDatabase)
 
+    /** Keep the established completion key shared by first launch and Settings > repeat onboarding. */
+    fun completeOnboarding() {
+        check(appContext.getSharedPreferences("onboarding", Context.MODE_PRIVATE).edit()
+            .putBoolean("complete", true).commit()) { "Could not persist onboarding completion" }
+    }
+
+
     override fun activeStudySession(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.ACTIVE.name, StudySessionState.BREAKING.name))
 
     override fun pendingStudyReview(): StudyTimerSession? = readStudySession(database.readableDatabase, "state IN (?, ?)", arrayOf(StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name))

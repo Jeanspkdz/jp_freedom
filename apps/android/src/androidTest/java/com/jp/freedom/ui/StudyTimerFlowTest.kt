@@ -542,6 +542,9 @@ class StudyTimerFlowTest {
         onOpenStudyTimer: () -> Unit = {},
     ) {
         HomeScreen(
+            isTomorrowSelected = false,
+            onSelectToday = {},
+            onSelectTomorrow = {},
             date = LocalDate.of(2026, 11, 16),
             studySessions = emptyList(),
             activeStudySession = activeSession,

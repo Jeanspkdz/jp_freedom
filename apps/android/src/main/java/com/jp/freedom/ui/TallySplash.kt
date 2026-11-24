@@ -135,7 +135,7 @@ fun TallySplashHost(ready: Boolean, enabled: Boolean, content: @Composable () ->
 
 /** Android's Remove animations setting is the native equivalent of prefers-reduced-motion. */
 @Composable
-private fun rememberReducedMotion(): Boolean {
+internal fun rememberReducedMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
     fun disabled() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     var disabled by remember(resolver) { mutableStateOf(disabled()) }
