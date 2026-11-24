@@ -41,6 +41,8 @@ class CosmicOnboardingTest {
     }
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
     private fun capture(name: String) {
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("tally.").performScrollTo()
         compose.waitForIdle()
         val file = File(context.getExternalFilesDir(null), "cosmic-$name.png")
@@ -95,7 +97,7 @@ class CosmicOnboardingTest {
         click("Continue")
         click("Continue")
         compose.onNodeWithText("DAILY REVIEW REMINDER").performScrollTo().performClick()
-        compose.onNodeWithTag("daily-review-hour-picker").assertExists()
+        compose.onNodeWithTag("daily-review-hour-picker").assertExists().performTouchInput { swipeUp(durationMillis = 300) }
         compose.onNodeWithText("Confirm").performClick()
         click("Continue")
         compose.onNodeWithText("No areas yet").assertExists()
@@ -103,5 +105,6 @@ class CosmicOnboardingTest {
         compose.waitUntil(10_000) { destination != null }
         assertEquals(false, destination)
         assertTrue(repository.focusAreas().isEmpty())
+        assertNotEquals(LocalTime.of(21, 0), DailyReviewReminder.time(context))
     }
 }

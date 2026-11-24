@@ -47,6 +47,8 @@ import java.util.UUID
 @Composable
 fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean, onRequestNotifications: () -> Unit, onComplete: (Boolean) -> Unit) {
     val context = LocalContext.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var minutes by rememberSaveable { mutableIntStateOf(repository.settings().studyHoursTargetMinutes) }
     var areas by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(
@@ -87,6 +89,7 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
         if (areas.size < FocusAreaPolicy.MAX_AREAS && clean.isNotEmpty() && areas.none { it.name.equals(clean, true) }) {
             areas = FocusAreaPolicy.prepare(areas + FocusArea(UUID.randomUUID().toString(), clean))
             name = ""
+            if (areas.size == FocusAreaPolicy.MAX_AREAS) { keyboard?.hide(); focusManager.clearFocus() }
         }
     }
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
