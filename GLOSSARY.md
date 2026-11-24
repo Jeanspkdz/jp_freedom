@@ -34,6 +34,9 @@ A Monday-to-Sunday summary of recorded study time by focus area, concrete progre
 A user-defined subject or project, such as English or an app project, to which a study timer session contributes its recorded study time.
 _Avoid_: Study-hours target, task
 
+**Task**:
+A concrete piece of work, such as finishing an English exercise, that a person can work on across multiple study timer sessions until they mark it complete. It is distinct from a focus area, which identifies the broader subject or project.
+
 **Activity record**:
 A completed activity recorded without a study timer session. Its duration counts toward the study-hours target only when the user explicitly marks it as study and provides a duration.
 _Avoid_: Study timer session
@@ -73,10 +76,10 @@ A notification from the Chrome extension every 30 minutes while the next require
 A manually started, duration-based focus session that records actual elapsed study time. A session started in Chrome uses the Essentials list on Android and blocks the selected desktop sites in Chrome.
 
 **Session review**:
-The required update after a study timer session ends, where the user records the task name and status and may add notes or remaining work. It must be completed before another study timer session can start.
+The post-timer step where the user may add notes and, when the session is linked to a task, choose to mark that task complete. It must be saved before the user starts another study timer session.
 
 **Automatic break**:
-A configurable rest period that begins after the session review is completed. Phone restrictions are off during the break; the user may skip or end it early after recording what they plan to work on next.
+A configurable rest period the user may start after saving the session review. Phone restrictions are off during the break; the user may skip it or end it early without recording what they plan to work on next.
 
 **Device**:
 An installation of the Android app or Chrome extension that participates in the user's focus sessions.
