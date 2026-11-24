@@ -50,6 +50,13 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
     val galaxyStyle = remember { com.jp.freedom.ui.GalaxyStyle(.5f, .43f, .46f, .43f, -23f, 3f, 1f, if (lowMemory) 7000 else 16000) }
     val galaxyRenderer = remember { com.jp.freedom.ui.GalaxyRenderer(galaxyStyle, 71, calm = true) }
     val textures = remember { listOf(planetTexture(false), planetTexture(true)) }
+    val areaTones = remember { mutableMapOf<String, Int>() }
+    areas.forEach { area ->
+        if (area.id !in areaTones) {
+            val occupied = areas.filter { it.id != area.id }.mapNotNull { areaTones[it.id] }
+            areaTones[area.id] = (0..1).first { it !in occupied }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var active by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycle) {
@@ -156,6 +163,14 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                             drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF080D1B).copy(alpha = .96f - daylight * .35f)), center + light, radius * 2f), radius, center)
                             drawCircle(Color(0xFF080D1B).copy(alpha = (1f - daylight) * .3f), radius, center)
                             drawOval(Lavender.copy(alpha = .2f), center - Offset(unit * .34f, unit * .26f), Size(unit * .68f, unit * .52f), style = Stroke(.7.dp.toPx()))
+                            repeat(24) { hour ->
+                                val tickAngle = hour / 24f * 2 * PI.toFloat() - PI.toFloat() / 2
+                                val length = if (hour % 6 == 0) 5.dp.toPx() else 2.5.dp.toPx()
+                                val direction = Offset(cos(tickAngle), sin(tickAngle))
+                                val outer = center + Offset(direction.x * unit * .34f, direction.y * unit * .26f)
+                                val inner = center + Offset(direction.x * (unit * .34f - length), direction.y * (unit * .26f - length))
+                                drawLine(Lavender.copy(alpha = if (hour % 6 == 0) .75f else .35f), inner, outer, .8.dp.toPx())
+                            }
                             marker(rhythm.value, unit * .34f, unit * .26f)
                         }
                         4 -> scale(zoom, zoom, center) {
@@ -201,7 +216,7 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
                     repeat(2) { slot ->
                         val area = areas.getOrNull(slot)
                         // Identity selects the texture even after the other area is removed.
-                        val texture = area?.let { textures[(it.id.hashCode() and Int.MAX_VALUE) % 2] } ?: textures[slot]
+                        val texture = area?.let { textures[areaTones.getValue(it.id)] } ?: textures[slot]
                         val visible by animateFloatAsState(if (area != null) 1f else 0f, tween(if (reduced) 0 else 650), label = "planet formation")
                         Box(Modifier.graphicsLayer {
                             if (!reduced) { translationX = sin(phase.value * 6.283f + slot * 3f) * 3.dp.toPx(); translationY = cos(phase.value * 6.283f + slot * 3f) * 2.dp.toPx() }
