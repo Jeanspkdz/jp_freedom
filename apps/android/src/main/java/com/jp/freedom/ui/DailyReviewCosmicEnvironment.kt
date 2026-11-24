@@ -23,6 +23,11 @@ import kotlin.random.Random
 /** Visual-only tuning; positions are proportions, velocities and parallax distances are dp. */
 internal data class CosmicEnvironmentStyle(
     val mainGalaxy: GalaxyStyle = GalaxyStyle(.60f, .30f, .59f, .48f, -37f, 4f, 1f, 29000),
+    val distantGalaxies: List<GalaxyStyle> = listOf(
+        GalaxyStyle(.14f, .135f, .105f, .55f, 35f, -.3f, .50f, 900),
+        GalaxyStyle(.89f, .785f, .115f, .4f, 50f, .2f, .29f, 800),
+        GalaxyStyle(.17f, .39f, .0475f, .6f, -15f, .15f, .13f, 350),
+    ),
     val starCount: Int = 900,
     val cometIntervalSeconds: ClosedFloatingPointRange<Float> = 2f..6f,
     val maxComets: Int = 3,
@@ -128,12 +133,9 @@ internal fun CosmicBackground(
     }
     val context = LocalContext.current
     val low = remember { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice }
-    val styles = remember(style, low) { listOf(
-        style.mainGalaxy.copy(density = if (low) 14000 else style.mainGalaxy.density),
-        GalaxyStyle(.14f, .135f, .105f, .55f, 35f, -.3f, .50f, 900),
-        GalaxyStyle(.89f, .785f, .115f, .4f, 50f, .2f, .29f, 800),
-        GalaxyStyle(.17f, .39f, .0475f, .6f, -15f, .15f, .13f, 350),
-    ) }
+    val styles = remember(style, low) {
+        listOf(style.mainGalaxy.copy(density = if (low) 14000 else style.mainGalaxy.density)) + style.distantGalaxies
+    }
     val galaxies = remember(styles, low) { styles.mapIndexed { i, galaxy -> GalaxyRenderer(galaxy, 42+i, textureEdge = if (i == 0) { if (low) 560 else 840 } else 256) } }
     val nebula = remember(low) { nebulaTexture(if (low) 192 else 384) }
     val stars = remember(style.starCount, low) {
