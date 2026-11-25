@@ -113,6 +113,17 @@ class CelestialSessionTest {
         capture("session-compact-confirmation")
     }
 
+    @Test fun longActiveCountdownRemainsReadableWithScaledText() {
+        val now=Instant.parse("2026-11-24T15:00:00Z")
+        val active=StudyTimerSession.start("Read",Duration.ofHours(12),AllowedAppsList.ESSENTIALS,now)
+        compose.setContent {FocusTheme {
+            StudyTimerScreen(active,null,emptyList(),emptyList(),false,AllowedAppsList.ESSENTIALS,{}, {_,_,_,_->},{true},{},{},{},{},{_,_->},onEndBreak={},clock={now})
+        }}
+        compose.onNodeWithText("12:00:00").assertIsDisplayed()
+        compose.onNodeWithText("TIME REMAINING").assertIsDisplayed()
+        capture("session-compact-active")
+    }
+
     @Composable private fun fixture(onStart:()->Unit={}) {
         StudyTimerScreen(null,null,emptyList(),emptyList(),false,AllowedAppsList.ESSENTIALS,{}, {_,_,_,_->onStart()},{true},{},{},{},{},{_,_->},onEndBreak={})
     }

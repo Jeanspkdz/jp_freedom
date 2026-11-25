@@ -90,10 +90,13 @@ internal fun OrbitalCountdown(remainingMillis:Long,totalMillis:Long) {
     val remaining=remainingMillis.coerceAtLeast(0)/1000
     val value=if(remaining>=3600) "%d:%02d:%02d".format(remaining/3600,(remaining/60)%60,remaining%60) else "%02d:%02d".format(remaining/60,remaining%60)
     BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-    Box(Modifier.size(minOf(maxWidth,300.dp)).testTag("orbital-countdown"),contentAlignment=Alignment.Center) {
+    val diameter=minOf(maxWidth,300.dp)
+    val fontScale=LocalDensity.current.fontScale
+    val countdownSize=minOf(if(value.length>5) 41f else 51f,diameter.value*.66f/(value.length*.62f*fontScale))
+    Box(Modifier.size(diameter).testTag("orbital-countdown"),contentAlignment=Alignment.Center) {
         OrbitArtwork((remainingMillis.toFloat()/totalMillis.coerceAtLeast(1)).coerceIn(0f,1f),true,Modifier.fillMaxSize())
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(value,color=CosmicIvory,fontSize=if(value.length>5) 41.sp else 51.sp,lineHeight=64.sp,letterSpacing=(-2.5).sp,fontWeight=FontWeight(430),style=MaterialTheme.typography.displayMedium.copy(fontFeatureSettings="tnum"))
+            Text(value,color=CosmicIvory,fontSize=countdownSize.sp,lineHeight=64.sp,letterSpacing=(-2.5).sp,fontWeight=FontWeight(430),style=MaterialTheme.typography.displayMedium.copy(fontFeatureSettings="tnum"))
             Text("TIME REMAINING",color=CosmicLavender,fontSize=10.sp,letterSpacing=2.sp)
         }
     }
