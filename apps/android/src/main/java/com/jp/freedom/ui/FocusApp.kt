@@ -122,18 +122,32 @@ fun FocusApp(
     var dailyReviewReminderTime by remember { mutableStateOf(com.jp.freedom.enforcement.DailyReviewReminder.time(context).toString()) }
     val studyTimerController = remember(repository) { StudyTimerController(repository) }
     var queuedTimerStart by remember { mutableStateOf<TimerStartRequest?>(null) }
+    var timerStartBusy by remember { mutableStateOf(false) }
+    var timerStartError by remember { mutableStateOf<String?>(null) }
     fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, task: Task?) {
         scope.launch {
-            val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
-            if (started != null) {
-                com.jp.freedom.enforcement.StudySessionNotifier.showActive(context, started)
-                PolicyAlarmScheduler.scheduleNext(context)
-                PolicyAlarmScheduler.broadcastRecheck(context)
-                page = AppPage.STUDY_TIMER
+            try {
+                val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
+                if (started != null) {
+                    studySession = started
+                    pendingReview = null
+                    com.jp.freedom.enforcement.StudySessionNotifier.showActive(context, started)
+                    PolicyAlarmScheduler.scheduleNext(context)
+                    PolicyAlarmScheduler.broadcastRecheck(context)
+                    page = AppPage.STUDY_TIMER
+                } else {
+                    studySession = withContext(Dispatchers.IO) { repository.activeStudySession() }
+                    pendingReview = withContext(Dispatchers.IO) { repository.pendingStudyReview() }
+                    timerStartError = if(studySession == null && pendingReview == null) "Couldn't start your session. Please try again." else null
+                    page = if(pendingReview != null) AppPage.SESSION_REVIEW else AppPage.STUDY_TIMER
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                timerStartError = "Couldn't finish starting your session. Check its status before trying again."
+            } finally {
+                timerStartBusy = false
                 refreshVersion++
-            } else {
-                pendingReview = withContext(Dispatchers.IO) { repository.pendingStudyReview() }
-                page = AppPage.SESSION_REVIEW
             }
         }
     }
@@ -141,9 +155,16 @@ fun FocusApp(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationPermissionDenied = !granted
         if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.task) }
+        else if (queuedTimerStart != null) {
+            timerStartBusy = false
+            timerStartError = "Notification permission is needed to start this session. Enable notifications and try again."
+        }
         queuedTimerStart = null
     }
-    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = { duration, allowedAppsList, focusAreaId, task ->
+    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = start@{ duration, allowedAppsList, focusAreaId, task ->
+        if(timerStartBusy) return@start
+        timerStartBusy = true
+        timerStartError = null
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, task)
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -540,6 +561,12 @@ fun FocusApp(
         )
 
         AppPage.STUDY_TIMER, AppPage.SESSION_REVIEW -> StudyTimerScreen(
+            allowedAppsLists = allowedAppsLists,
+            onSelectAllowedAppsList = { selectedAllowedAppsList = it },
+            accessibilityEnabled = accessibilityEnabled,
+            siteFilterEnabled = siteFilterEnabled,
+            startInProgress = timerStartBusy,
+            startError = timerStartError,
             session = studySession,
             pendingReview = pendingReview,
             focusAreas = focusAreas,

@@ -193,7 +193,8 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Choose list").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Allowed apps").performScrollTo().performClick()
+        compose.onNodeWithText("Manage collections").performClick()
         compose.runOnIdle { assertTrue(pickerOpened) }
     }
 
@@ -226,15 +227,16 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("No task").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Link a task").performScrollTo().performClick()
+        compose.onNodeWithText("No task").assertIsDisplayed()
         compose.onNodeWithText("Read chapter four").assertIsDisplayed()
         compose.onNodeWithText("Finished task").assertDoesNotExist()
         compose.onNodeWithText("Archived task").assertDoesNotExist()
         compose.onNodeWithText("Read chapter four").performClick()
+        compose.onNodeWithText("Focus area").performScrollTo().performClick()
         compose.onNodeWithText("Math").performScrollTo().performClick()
-        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
-        compose.onAllNodesWithText("Start session").get(1).performClick()
+        compose.onNodeWithText("Start session").performClick()
+        compose.onNodeWithText("Confirm & start").performClick()
 
         compose.runOnIdle {
             assertTrue(startedTask == openTask)
@@ -268,13 +270,13 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Choose task").performScrollTo().performClick()
+        compose.onNodeWithText("Link a task").performScrollTo().performClick()
         compose.onNodeWithText("Create task").performClick()
         compose.onNodeWithText("Task title").performTextInput("Draft essay")
         compose.onNodeWithText("Create and select").performClick()
         compose.waitUntil(5_000) { createdTask != null }
-        compose.onAllNodesWithText("Start session").get(0).performScrollTo().performClick()
-        compose.onAllNodesWithText("Start session").get(1).performClick()
+        compose.onNodeWithText("Start session").performClick()
+        compose.onNodeWithText("Confirm & start").performClick()
 
         compose.runOnIdle { assertTrue(startedTask?.id == createdTask?.id) }
     }
@@ -375,9 +377,9 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Time remaining").assertIsDisplayed()
-        compose.onNodeWithText("Elapsed 00:10").assertIsDisplayed()
-        compose.onNodeWithText("Total 01:00").assertIsDisplayed()
+        compose.onNodeWithText("TIME REMAINING").assertIsDisplayed()
+        compose.onNodeWithText("Elapsed 00:10").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Total 01:00").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("End and review").assertIsDisplayed()
     }
 
