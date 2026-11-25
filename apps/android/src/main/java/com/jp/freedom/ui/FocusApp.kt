@@ -153,7 +153,7 @@ fun FocusApp(
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
     val requestNotificationPermission: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !notificationPermissionDenied) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     val siteFilterPermissionLauncher = rememberLauncherForActivityResult(
@@ -298,7 +298,7 @@ fun FocusApp(
         canScheduleExactAlarms(context)
     }
     val syncNow: () -> Unit = sync@{
-        if (com.jp.freedom.BuildConfig.USE_MOCK_DATA) return@sync
+        if (com.jp.freedom.BuildConfig.USE_MOCK_DATA || syncState.status == SyncStatus.SYNCING) return@sync
         scope.launch {
             syncState = syncState.copy(status = SyncStatus.SYNCING, message = null)
             val result = withContext(Dispatchers.IO) {
@@ -371,6 +371,20 @@ fun FocusApp(
 
         AppPage.SETTINGS -> SettingsScreen(
             onRerunOnboarding = { page = AppPage.ONBOARDING },
+            allowedAppsListCount = allowedAppsLists.size,
+            onLoadReviewConflicts = { withContext(Dispatchers.IO) { AndroidSyncJobService.reviewConflicts(context) } },
+            onResolveInspectedReview = { inspected, keepPhone ->
+                if (syncState.status != SyncStatus.SYNCING) scope.launch {
+                    syncState = syncState.copy(status = SyncStatus.SYNCING, message = null)
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { AndroidSyncJobService.resolveReviewConflict(context, keepPhone, inspected) }
+                    }
+                    if (result.isFailure) withContext(Dispatchers.IO) {
+                        repository.markSyncError(result.exceptionOrNull()?.message ?: "Couldn't resolve this review.")
+                    }
+                    refreshVersion++
+                }
+            },
             settings = focusSettings,
             desktopBlockedDomains = desktopBlockedDomains,
             activeFocusBlock = currentPolicyBlocked,
@@ -422,6 +436,7 @@ fun FocusApp(
                 }
             },
             onConfigureSync = { endpoint, writeToken ->
+                syncState = syncState.copy(status = SyncStatus.SYNCING, message = null)
                 scope.launch {
                     val saved = runCatching {
                         withContext(Dispatchers.IO) {

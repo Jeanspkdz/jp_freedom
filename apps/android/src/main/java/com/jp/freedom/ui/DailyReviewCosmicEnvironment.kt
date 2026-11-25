@@ -153,7 +153,7 @@ internal fun CosmicBackground(
             )
         }
     }
-    val comets = remember(style.maxComets, style.cometIntervalSeconds, low) { CometSystem(if (low) 2 else style.maxComets, style.cometIntervalSeconds) }
+    val comets = remember(style.maxComets, style.cometIntervalSeconds, low) { CometSystem(if (low) minOf(2, style.maxComets) else style.maxComets, style.cometIntervalSeconds) }
     var time by remember { mutableFloatStateOf(0f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     // Reading these frame values only inside Canvas invalidates drawing, not the review UI.

@@ -39,14 +39,23 @@ class AndroidSyncJobService : JobService() {
         /** Runs the same sync engine as the background job, without waiting for JobScheduler. */
         fun syncNow(context: android.content.Context): Boolean = if (BuildConfig.USE_MOCK_DATA) false else runSync(context.applicationContext)
 
-        fun resolveReviewConflict(context: android.content.Context, keepPhone: Boolean): Boolean {
+        fun reviewConflicts(context: android.content.Context): List<StudyReviewConflict> {
+            if (BuildConfig.USE_MOCK_DATA) return emptyList()
+            val appContext = context.applicationContext
+            val store = SyncConfigurationStore(appContext)
+            val token = store.writeToken() ?: throw SyncFailure("Enter the sync key before loading review versions.")
+            val api = SyncApiClient(store.configuration().endpoint, token)
+            return StudySessionSync(appContext).reviewConflicts(api, FocusRepository(appContext))
+        }
+
+        fun resolveReviewConflict(context: android.content.Context, keepPhone: Boolean, expected: StudyReviewConflict? = null): Boolean {
             if (BuildConfig.USE_MOCK_DATA) return false
             val appContext = context.applicationContext
             val configuration = SyncConfigurationStore(appContext).configuration()
             val token = SyncConfigurationStore(appContext).writeToken()
                 ?: throw SyncFailure("Enter the sync key before resolving this review.")
             val api = SyncApiClient(configuration.endpoint, token)
-            StudySessionSync(appContext).resolveReviewConflict(api, FocusRepository(appContext), keepPhone)
+            StudySessionSync(appContext).resolveReviewConflict(api, FocusRepository(appContext), keepPhone, expected)
             return runSync(appContext)
         }
 

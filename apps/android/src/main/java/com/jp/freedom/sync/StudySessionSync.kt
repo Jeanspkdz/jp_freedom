@@ -7,22 +7,31 @@ import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.enforcement.PolicyAlarmScheduler
 import org.json.JSONObject
 
+data class StudyReviewConflict(val phone: StudyTimerSession, val synced: StudyTimerSession)
+
 /** Reconciles the latest shared study timer without replacing the day-plan snapshot. */
 internal class StudySessionSync(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("study_session_sync", Context.MODE_PRIVATE)
 
-    fun resolveReviewConflict(api: SyncApiClient, repository: FocusRepository, keepPhone: Boolean) {
+    fun reviewConflicts(api: SyncApiClient, repository: FocusRepository): List<StudyReviewConflict> {
         val remoteById = api.getStudyHistory().associateBy { it.id }
-        val pair = repository.studySessions().firstNotNullOfOrNull { local ->
+        return repository.studySessions().mapNotNull { local ->
             val remote = remoteById[local.id]
-            if (remote != null && local.state == StudySessionState.REVIEWED
-                && remote.state == StudySessionState.REVIEWED && fingerprint(local) != fingerprint(remote)) {
-                local to remote
+            if (remote != null && local.state == StudySessionState.REVIEWED &&
+                remote.state == StudySessionState.REVIEWED && fingerprint(local) != fingerprint(remote)) {
+                StudyReviewConflict(local, remote)
             } else null
-        } ?: return
-        if (keepPhone) api.resolveStudyHistory(pair.first)
-        else repository.saveStudySession(pair.second)
+        }
+    }
+
+    fun resolveReviewConflict(api: SyncApiClient, repository: FocusRepository, keepPhone: Boolean, expected: StudyReviewConflict? = null) {
+        val candidates = reviewConflicts(api, repository)
+        val choice = if (expected == null) candidates.firstOrNull() else candidates.firstOrNull { it.phone.id == expected.phone.id }
+        if (expected != null && choice != expected) throw SyncFailure("This review changed. Refresh both versions before choosing again.")
+        if (choice == null) return
+        if (keepPhone) api.resolveStudyHistory(choice.phone)
+        else repository.saveStudySession(choice.synced)
     }
 
     fun run(api: SyncApiClient, repository: FocusRepository) {

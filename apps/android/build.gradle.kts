@@ -8,6 +8,8 @@ val useMockData = providers.environmentVariable("TALLY_USE_MOCK_DATA")
     .orNull
     ?.equals("true", ignoreCase = true) == true
 
+val testing = providers.environmentVariable("TALLY_TESTING").orNull?.equals("true", ignoreCase = true) == true
+
 android {
     namespace = "com.jp.freedom"
     compileSdk = 37
@@ -29,9 +31,11 @@ android {
 
     buildTypes {
         getByName("debug") {
+            buildConfigField("boolean", "TESTING", testing.toString())
             buildConfigField("boolean", "USE_MOCK_DATA", useMockData.toString())
         }
         getByName("release") {
+            buildConfigField("boolean", "TESTING", "false")
             buildConfigField("boolean", "USE_MOCK_DATA", "false")
         }
     }

@@ -89,15 +89,19 @@ class DailyReviewReminderSettingsTest {
 
         compose.onNodeWithText("Required blocks").assertDoesNotExist()
         compose.onNodeWithText("Cutoff time").assertDoesNotExist()
-        compose.onNodeWithText(initialTime.toString()).performScrollTo().performClick()
+        compose.onNodeWithText("Daily review reminder").performScrollTo().performClick()
+        compose.onNodeWithText("Change time").performScrollTo().performClick()
         compose.onNodeWithText("Confirm").assertIsDisplayed()
         compose.onNodeWithTag("daily-review-hour-picker").performTouchInput { swipeUp() }
         compose.onNodeWithText("Confirm").performClick()
         compose.waitForIdle()
 
+        assertEquals(initialTime, DailyReviewReminder.time(context))
+        compose.onNodeWithText("Save reminder").performScrollTo().performClick()
+        compose.waitForIdle()
         assertNotEquals(initialTime.toString(), displayedTime)
         assertEquals(LocalTime.parse(displayedTime), DailyReviewReminder.time(context))
-        compose.onNodeWithText(displayedTime).assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
     }
 
     @Test

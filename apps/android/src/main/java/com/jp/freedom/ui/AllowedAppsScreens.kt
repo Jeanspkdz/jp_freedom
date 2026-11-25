@@ -1,5 +1,12 @@
 package com.jp.freedom.ui
 
+import com.jp.freedom.preferences.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -70,9 +79,12 @@ fun AllowedAppsListsScreen(
     var pendingDelete by remember { mutableStateOf<AllowedAppsList?>(null) }
     val labelsByPackage = remember(installedApps) { installedApps.associate { it.packageName to it.label } }
     BackHandler(onBack = onBack)
+    PreferencesSpace {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = { Text("Allowed apps lists") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -150,6 +162,7 @@ fun AllowedAppsListsScreen(
         }
     }
 
+    }
     pendingDelete?.let { list ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -179,10 +192,10 @@ private fun AllowedAppsListCard(
 ) {
     val isEssentials = list.id == AllowedAppsList.ESSENTIALS_ID
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = selectionMode) { onClick() },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = selectionMode || (!isEssentials && !locked)) { if (selectionMode) onClick() else onEdit() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected && selectionMode) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surface,
+            else Color(0xB822223E),
         ),
         shape = RoundedCornerShape(18.dp),
     ) {
@@ -190,7 +203,8 @@ private fun AllowedAppsListCard(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PreferenceIcon(Icons.Outlined.Apps)
+            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(list.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (locked) Icon(Icons.Outlined.Lock, contentDescription = "In use", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,6 +224,7 @@ private fun AllowedAppsListCard(
                     )
                 }
             }
+            if (!selectionMode && !isEssentials) Icon(Icons.Outlined.ChevronRight, null, tint = PrefLavender)
             if (!isEssentials) {
                 IconButton(onClick = onEdit, enabled = !locked) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Editar ${list.name}")
@@ -253,9 +268,12 @@ fun AllowedAppsListEditorScreen(
     val nameValidation = AllowedAppsListPolicy.validate(name, lists, existingList?.id)
     BackHandler(onBack = onBack)
 
+    PreferencesSpace {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = { Text(if (existingList == null) "New list" else "Edit list") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -337,7 +355,8 @@ fun AllowedAppsListEditorScreen(
                             }.padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            InstalledAppIcon(app.packageName)
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(app.label, style = MaterialTheme.typography.bodyLarge)
                                 Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -357,4 +376,14 @@ fun AllowedAppsListEditorScreen(
             Text("${selectedPackages.size} apps selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    }
+}
+
+
+@Composable
+private fun InstalledAppIcon(packageName: String) {
+    val context = LocalContext.current
+    val icon = remember(packageName,context) { runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull() }
+    AndroidView(factory = { ImageView(it).apply { importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO } },
+        update = { it.setImageDrawable(icon ?: context.packageManager.defaultActivityIcon) },modifier = Modifier.size(36.dp))
 }
