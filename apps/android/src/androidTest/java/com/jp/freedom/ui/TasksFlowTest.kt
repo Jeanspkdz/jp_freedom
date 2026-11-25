@@ -25,6 +25,9 @@ import com.jp.freedom.tasks.ui.TasksScreen
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.tasks.domain.TaskStatus
+import androidx.test.platform.app.InstrumentationRegistry
+import android.graphics.Bitmap
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -76,14 +79,17 @@ class TasksFlowTest {
 
         compose.onNodeWithText("Tasks").performClick()
         compose.onNodeWithText("No tasks yet").assertIsDisplayed()
+        capture("tasks-empty-test")
         compose.onNodeWithText("Create task").performClick()
         compose.onNodeWithTag("task-editor-submit").assertIsNotEnabled()
+        capture("tasks-create-sheet")
         compose.onNodeWithText("Title").performTextInput("  Finish exercise  ")
         compose.onNodeWithText("Description (optional)").performTextInput("Complete page 12")
         compose.onNodeWithTag("task-editor-submit").performClick()
 
         compose.onNodeWithText("Finish exercise").assertIsDisplayed()
         compose.onNodeWithText("Complete page 12").assertIsDisplayed()
+        capture("tasks-populated")
     }
 
     @Test fun taskDetailsShowAccumulatedHistoryAndAllowRenameCompletionArchiveAndRestore() {
@@ -153,6 +159,7 @@ class TasksFlowTest {
         compose.onNodeWithTag("task-editor-submit").performClick()
         compose.onNodeWithText("This task already exists. Try another title.").assertIsDisplayed()
         compose.onNodeWithText("Keep my draft").assertIsDisplayed()
+        capture("tasks-create-error")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Three").assertIsDisplayed()
     }
@@ -207,4 +214,13 @@ class TasksFlowTest {
         compose.onNodeWithText("Archive task").assertIsNotEnabled()
         compose.onNodeWithText("This task can’t be changed while its session is active, awaiting review, or resting.").assertIsDisplayed()
     }
+    private fun capture(name:String) {
+        compose.waitForIdle()
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val folder=File(instrumentation.targetContext.getExternalFilesDir(null),"task-qa").apply {mkdirs()}
+        val bitmap=instrumentation.uiAutomation.takeScreenshot()
+        File(folder,"$name.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        bitmap.recycle()
+    }
+
 }
