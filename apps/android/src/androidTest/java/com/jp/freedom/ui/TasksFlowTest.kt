@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
@@ -74,10 +77,10 @@ class TasksFlowTest {
         compose.onNodeWithText("Tasks").performClick()
         compose.onNodeWithText("No tasks yet").assertIsDisplayed()
         compose.onNodeWithText("Create task").performClick()
-        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithTag("task-editor-submit").assertIsNotEnabled()
         compose.onNodeWithText("Title").performTextInput("  Finish exercise  ")
         compose.onNodeWithText("Description (optional)").performTextInput("Complete page 12")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithTag("task-editor-submit").performClick()
 
         compose.onNodeWithText("Finish exercise").assertIsDisplayed()
         compose.onNodeWithText("Complete page 12").assertIsDisplayed()
@@ -116,18 +119,42 @@ class TasksFlowTest {
         compose.onNodeWithText("Rename").performClick()
         compose.onNodeWithText("New title").performTextClearance()
         compose.onNodeWithText("New title").performTextInput("Read chapter five")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithTag("task-editor-submit").performClick()
         compose.onAllNodesWithText("Read chapter five").assertCountEquals(2)
         compose.onNodeWithText("Complete task").performClick()
         compose.onNodeWithText("Reopen task").assertIsDisplayed()
         compose.onNodeWithText("Reopen task").performClick()
         compose.onNodeWithText("Archive task").performClick()
         compose.onNodeWithText("Restore task").assertIsDisplayed()
-        compose.onNodeWithText("Tasks").performClick()
-        compose.onNodeWithText("Read chapter five").performClick()
+        compose.onNodeWithContentDescription("Tasks").performClick()
+        compose.onNodeWithText("Archived").performScrollTo().performClick()
+        compose.onNodeWithText("Read chapter five").performScrollTo().performClick()
         compose.onNodeWithText("Restore task").performClick()
-        compose.onNodeWithText("Tasks").performClick()
+        compose.onNodeWithContentDescription("Tasks").performClick()
+        compose.onNodeWithText("Open").performScrollTo().performClick()
         compose.onNodeWithText("Open · 15 min").assertIsDisplayed()
+    }
+
+
+    @Test fun filtersShowRealCountsAndCreationErrorsKeepDraft() {
+        compose.setContent {
+            FocusTheme { TasksScreen(
+                tasks=listOf(Task(id="one",title="One"),Task(id="two",title="Two",status=TaskStatus.COMPLETED),Task(id="three",title="Three",archived=true)),
+                sessions=emptyList(),onBack={},onCreateTask={TaskSaveResult.AlreadyExists},onUpdateTask={TaskMutationResult.Saved},
+            ) }
+        }
+        compose.onNodeWithContentDescription("Open tasks, 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Completed tasks, 1").performClick()
+        compose.onNodeWithText("Two").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Archived tasks, 1").performClick()
+        compose.onNodeWithText("Three").assertIsDisplayed()
+        compose.onNodeWithTag("task-primary-action").performClick()
+        compose.onNodeWithText("Title").performTextInput("Keep my draft")
+        compose.onNodeWithTag("task-editor-submit").performClick()
+        compose.onNodeWithText("This task already exists. Try another title.").assertIsDisplayed()
+        compose.onNodeWithText("Keep my draft").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Three").assertIsDisplayed()
     }
 
     @Test fun selectedActiveTaskCannotBeRenamedCompletedOrArchived() {

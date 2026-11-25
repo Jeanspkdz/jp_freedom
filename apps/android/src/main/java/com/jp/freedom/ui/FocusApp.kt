@@ -348,6 +348,7 @@ fun FocusApp(
         )
 
         AppPage.TASKS -> TasksScreen(
+            focusAreas = focusAreas,
             tasks = tasks,
             sessions = studySessions,
             onBack = { page = AppPage.HOME },

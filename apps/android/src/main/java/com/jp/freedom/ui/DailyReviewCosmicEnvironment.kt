@@ -34,6 +34,8 @@ internal data class CosmicEnvironmentStyle(
     val maxComets: Int = 3,
     val parallaxX: Float = 14f,
     val parallaxY: Float = 12f,
+    val galaxyDepths: List<Float>? = null,
+    val galaxyDriftDp: Float = 0f,
 )
 
 /** Plain targets are sampled by the drawing clock, without recomposing the review content. */
@@ -189,10 +191,14 @@ internal fun CosmicBackground(
             }
         }
         starLayer(0)
-        for (index in 1 until galaxies.size) galaxies[index].draw(this, styles[index], t, movement * (.12f + index*.035f))
+        for (index in 1 until galaxies.size) {
+            val depth = style.galaxyDepths?.getOrNull(index) ?: (.12f + index*.035f)
+            val drift = if (reduced) Offset.Zero else Offset(sin(t*.09f+index*2f),cos(t*.07f+index))*style.galaxyDriftDp*density
+            galaxies[index].draw(this, styles[index], t, movement*depth+drift)
+        }
         starLayer(1)
         val float = if (reduced) 0f else sin(t*.18f)*2.5f*density
-        galaxies[0].draw(this, styles[0], t, movement+Offset(0f, float))
+        galaxies[0].draw(this, styles[0], t, movement*(style.galaxyDepths?.firstOrNull() ?: 1f)+Offset(0f, float))
         starLayer(2)
         if (!reduced && active) {
             comets.advance(t, size.width/density, size.height/density)
