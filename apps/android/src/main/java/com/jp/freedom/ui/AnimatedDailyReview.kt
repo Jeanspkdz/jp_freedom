@@ -90,7 +90,6 @@ fun DailyReviewScreen(
             CosmicReviewIntro(review.date) { entered=true }
         }
         if(entered) Column(Modifier.fillMaxSize().graphicsLayer { alpha=transition }) {
-            TextButton(onClick={entered=false},modifier=Modifier.statusBarsPadding()) { Text("Volver a la introducción") }
             Box(Modifier.weight(1f)) { DailyReviewContent(review,onBack,onResolveImportConflict,allSessions) }
         }
     }
