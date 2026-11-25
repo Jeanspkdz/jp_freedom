@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -127,14 +128,18 @@ internal fun PreferenceIcon(icon: ImageVector,tint: Color = PrefLavender) {
 @Composable
 internal fun SettingsItem(icon: ImageVector,title: String,subtitle: String,value: String? = null,valueColor: Color = PrefGold,onClick: () -> Unit) {
     Surface(onClick = onClick,color = Color.Transparent,shape = RoundedCornerShape(16.dp),modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints {
+        val stackValue = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.15f
         Row(Modifier.padding(horizontal = 14.dp,vertical = 15.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             PreferenceIcon(icon)
             Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title,color = PrefWhite,fontSize = 14.sp,lineHeight = 19.sp,fontWeight = FontWeight.Medium)
                 Text(subtitle,color = PrefMuted,fontSize = 11.sp,lineHeight = 16.sp)
+                if (stackValue && value != null) Text(value,color = valueColor,fontSize = 11.sp,lineHeight = 16.sp)
             }
-            if (value != null) Text(value,color = valueColor,fontSize = 11.sp,lineHeight = 16.sp)
+            if (!stackValue && value != null) Text(value,color = valueColor,fontSize = 11.sp,lineHeight = 16.sp)
             Icon(Icons.Outlined.ChevronRight,null,Modifier.size(15.dp),tint = PrefLavender.copy(alpha = .65f))
+        }
         }
     }
 }
