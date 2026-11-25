@@ -1,6 +1,9 @@
 package com.jp.freedom.preferences
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
+import com.jp.freedom.ui.rememberReducedMotion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -36,7 +39,14 @@ internal fun SyncPreferences(configuration: SyncConfiguration,status: SyncStatus
     SettingsGroup {
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             PreferenceStatus(syncLabel(status),if(status==SyncStatus.UP_TO_DATE) PrefMint else PrefGold)
-            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=PrefGold)
+            if(busy) {
+                val reduced = rememberReducedMotion()
+                val rotation = if(reduced) 0f else {
+                    val transition = rememberInfiniteTransition(label="Synchronization")
+                    transition.animateFloat(0f,360f,infiniteRepeatable(tween(1800,easing=LinearEasing)),label="Sync rotation").value
+                }
+                Icon(Icons.Outlined.Sync,null,Modifier.size(22.dp).graphicsLayer {rotationZ=rotation},tint=PrefGold)
+            }
             if(revision>=0) PreferenceCaption("Shared revision: $revision")
             if(!message.isNullOrBlank()) PreferenceCaption(message)
             CosmicTextInput(endpoint,{endpoint=it;error=null},"API address")

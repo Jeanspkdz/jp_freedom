@@ -82,6 +82,7 @@ fun AllowedAppsListsScreen(
     PreferencesSpace {
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = PrefWhite,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -194,6 +195,7 @@ private fun AllowedAppsListCard(
     Card(
         modifier = Modifier.fillMaxWidth().clickable(enabled = selectionMode || (!isEssentials && !locked)) { if (selectionMode) onClick() else onEdit() },
         colors = CardDefaults.cardColors(
+            contentColor = PrefWhite,
             containerColor = if (selected && selectionMode) MaterialTheme.colorScheme.secondaryContainer
             else Color(0xB822223E),
         ),
@@ -271,6 +273,7 @@ fun AllowedAppsListEditorScreen(
     PreferencesSpace {
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = PrefWhite,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

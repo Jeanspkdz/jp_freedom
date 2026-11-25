@@ -87,7 +87,7 @@ internal fun CosmicPreferences(
                                 val protected = accessibilityEnabled && siteFilterEnabled && exactAlarmsAllowed
                                 SettingsItem(Icons.Outlined.Shield,"Phone protection","Permissions that protect your focus",if (protected) "Ready" else "Setup needed",if (protected) PrefMint else PrefGold) { page = PreferencesPage.PROTECTION }
                                 PreferenceDivider()
-                                SettingsItem(Icons.Outlined.Apps,"Allowed apps","Choose what stays available","${allowedAppsListCount+1} lists") { onOpenAllowedAppsLists() }
+                                SettingsItem(Icons.Outlined.Apps,"Allowed apps","Choose what stays available","${allowedAppsListCount+1} ${if(allowedAppsListCount==0) "list" else "lists"}") { onOpenAllowedAppsLists() }
                                 PreferenceDivider()
                                 SettingsItem(Icons.Outlined.Language,"Blocked websites","Keep distractions at a distance","${desktopBlockedDomains.size} sites") { page = PreferencesPage.WEBSITES }
                             }
