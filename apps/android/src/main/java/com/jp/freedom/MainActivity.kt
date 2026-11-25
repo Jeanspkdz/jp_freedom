@@ -31,7 +31,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            splashScreen.setOnExitAnimationListener { it.remove() }
+            splashScreen.setOnExitAnimationListener { native ->
+                val icon=native.iconView
+                if(icon==null) native.remove() else icon.animate().alpha(0f).setDuration(100).withEndAction {native.remove()}.start()
+            }
         }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

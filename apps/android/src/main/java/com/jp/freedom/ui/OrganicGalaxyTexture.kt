@@ -11,7 +11,17 @@ import kotlin.random.Random
 
 /** Transparent light-only texture, generated once by GalaxyRenderer and screen-blended at draw time. */
 internal object OrganicGalaxyTexture {
-    fun generate(edge: Int, particles: Int, seed: Int): ImageBitmap {
+    private data class TextureKey(val edge:Int,val particles:Int,val seed:Int)
+    private val cache=object:android.util.LruCache<TextureKey,ImageBitmap>(12*1024*1024) {
+        override fun sizeOf(key:TextureKey,value:ImageBitmap)=value.width*value.height*4
+    }
+    fun generate(edge:Int,particles:Int,seed:Int):ImageBitmap {
+        val key=TextureKey(edge,particles,seed)
+        cache.get(key)?.let {return it}
+        // Generate outside the cache lock so startup rendering never waits on another texture.
+        return create(edge,particles,seed).also {cache.put(key,it)}
+    }
+    private fun create(edge: Int, particles: Int, seed: Int): ImageBitmap {
         fun smooth(a: Double, b: Double, value: Double): Double {
             val t = ((value-a)/(b-a)).coerceIn(0.0, 1.0)
             return t*t*(3-2*t)

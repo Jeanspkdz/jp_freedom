@@ -1,0 +1,91 @@
+package com.jp.freedom.ui
+
+import android.graphics.Bitmap
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.jp.freedom.startup.ui.*
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CosmicSplashTest {
+    @get:Rule val compose=createComposeRule()
+
+    @Test fun readinessRevealsDestinationWithoutWaitingForTheCinematicTimeline() {
+        compose.mainClock.autoAdvance=false
+        var ready by mutableStateOf(false)
+        var initialized=false
+        compose.setContent {FocusTheme {
+            CosmicSplashHost(ready,true,SplashTimeline.Cinematic,reducedMotion=false) {
+                SideEffect {initialized=true}
+                Text("Recovered active session")
+            }
+        }}
+        compose.mainClock.advanceTimeBy(64)
+        compose.runOnIdle {assertTrue(initialized)}
+        compose.onNodeWithText("Recovered active session").assertDoesNotExist()
+        compose.runOnIdle {ready=true}
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Recovered active session").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
+        assertTrue(compose.mainClock.currentTime<4500)
+    }
+
+    @Test fun disabledEntranceDoesNotMaskAnExistingDestination() {
+        compose.setContent {FocusTheme {CosmicSplashHost(false,false) {Text("Onboarding destination")}}}
+        compose.onNodeWithText("Onboarding destination").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
+    }
+
+    @Test fun reducedMotionStillNavigatesAsSoonAsInitializationCompletes() {
+        var ready by mutableStateOf(false)
+        compose.setContent {FocusTheme {CosmicSplashHost(ready,true,reducedMotion=true) {Text("Home destination")}}}
+        compose.onNodeWithText("Home destination").assertDoesNotExist()
+        compose.runOnIdle {ready=true}
+        compose.onNodeWithText("Home destination").assertIsDisplayed()
+    }
+
+    @Test fun cinematicPhasesBuildTheCompleteComposition() {
+        var seconds by mutableFloatStateOf(0f)
+        compose.setContent {FocusTheme {CosmicSplashScene(elapsedSeconds={seconds},lightweight=false)}}
+        awaitTextures()
+        listOf(.35f to "splash-awakening",1.75f to "splash-convergence",2.95f to "splash-emblem",4.5f to "splash-final").forEach {(time,name)->
+            compose.runOnIdle {seconds=time}
+            capture(name)
+        }
+        compose.onNodeWithText("MAKE SPACE FOR FOCUS").assertIsDisplayed()
+        compose.onNodeWithText("YOUR TIME. YOUR UNIVERSE.").assertIsDisplayed()
+    }
+
+    @Test fun compactReducedSceneKeepsBothBrandMessagesVisible() {
+        compose.setContent {FocusTheme {CosmicSplashScene(elapsedSeconds={4.5f},reducedMotion=true,lightweight=true)}}
+        awaitTextures()
+        compose.onNodeWithText("MAKE SPACE FOR FOCUS").assertIsDisplayed()
+        compose.onNodeWithText("YOUR TIME. YOUR UNIVERSE.").assertIsDisplayed()
+        capture("splash-compact-reduced")
+    }
+
+    private fun awaitTextures() {
+        compose.waitUntil(20000) {
+            compose.onAllNodesWithTag("cosmic-splash-scene").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SplashTexturesReady)==true
+        }
+    }
+
+    private fun capture(name:String) {
+        compose.waitForIdle()
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(300)
+        val folder=File(instrumentation.targetContext.getExternalFilesDir(null),"splash-qa").apply {mkdirs()}
+        val bitmap=instrumentation.uiAutomation.takeScreenshot()
+        File(folder,"$name.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        bitmap.recycle()
+    }
+}

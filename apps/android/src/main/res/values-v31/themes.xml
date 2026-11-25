@@ -2,13 +2,13 @@
     <style name="Theme.JPFreedom" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#10182B</item>
-        <item name="android:navigationBarColor">#10182B</item>
+        <item name="android:statusBarColor">#060817</item>
+        <item name="android:navigationBarColor">#060817</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowBackground">#0F1B33</item>
+        <item name="android:windowBackground">#060817</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowSplashScreenBackground">#0F1B33</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tally_splash_empty</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#0F1B33</item>
+        <item name="android:windowSplashScreenBackground">#060817</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tally_planet_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#060817</item>
     </style>
 </resources>

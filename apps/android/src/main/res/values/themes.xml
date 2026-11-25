@@ -2,10 +2,10 @@
     <style name="Theme.JPFreedom" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#10182B</item>
-        <item name="android:navigationBarColor">#10182B</item>
+        <item name="android:statusBarColor">#060817</item>
+        <item name="android:navigationBarColor">#060817</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowBackground">#0F1B33</item>
+        <item name="android:windowBackground">@drawable/tally_launch_background</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>
