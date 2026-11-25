@@ -124,8 +124,13 @@ private fun PermissionPreference(icon: ImageVector,title: String,enabled: Boolea
         }
         PreferenceStatus(status,if(enabled) PrefMint else PrefGold)
         PreferenceCaption(description)
-        if (enabled) OutlinedButton(onClick = onClick,modifier = Modifier.fillMaxWidth(),border = BorderStroke(.7.dp,PrefLavender.copy(alpha = .22f)),shape = RoundedCornerShape(12.dp)) { Text(action,color = PrefLavender) }
-        else PreferencePrimaryButton(action,onClick = onClick)
+        OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent,contentColor = PrefGold),
+            border = BorderStroke(1.dp,PrefGold.copy(alpha = .65f)),
+            shape = RoundedCornerShape(16.dp),
+        ) { Text(action) }
     }
 }
 
