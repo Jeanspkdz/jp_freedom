@@ -231,6 +231,6 @@ private fun ActiveFocusSession(session:StudyTimerSession,now:Instant,areas:List<
     }
 }
 
-private fun collectionDescription(list:AllowedAppsList)=if(list.id==AllowedAppsList.ESSENTIALS_ID) "Phone, messages and system functions" else "${list.name} · ${list.packageNames.size} apps"
+private fun collectionDescription(list:AllowedAppsList)=if(list.id==AllowedAppsList.ESSENTIALS_ID) "${list.name} · phone, messages and system functions" else "${list.name} · ${list.packageNames.size} apps"
 private fun shortDuration(minutes:Int)=when {minutes<60->"${minutes}m";minutes%60==0->"${minutes/60}h";else->"${minutes/60}h ${minutes%60}m"}
 private fun clockLabel(duration:Duration)="%02d:%02d".format(duration.toHours(),duration.toMinutes()%60)

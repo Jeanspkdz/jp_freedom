@@ -58,7 +58,7 @@ internal fun SessionDivider() {HorizontalDivider(Modifier.padding(horizontal=14.
 @Composable
 internal fun SessionSheet(eyebrow:String,title:String,subtitle:String,onDismiss:()->Unit,dismissible:Boolean=true,actions:@Composable ColumnScope.()->Unit={},content:@Composable ColumnScope.()->Unit) {
     val state=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange={dismissible})
-    ModalBottomSheet(onDismissRequest={if(dismissible) onDismiss()},sheetState=state,containerColor=Color(0xFF101526),contentColor=CosmicIvory,
+    ModalBottomSheet(modifier=Modifier.border(.7.dp,CosmicLavender.copy(alpha=.14f),RoundedCornerShape(topStart=26.dp,topEnd=26.dp)),onDismissRequest={if(dismissible) onDismiss()},sheetState=state,containerColor=Color(0xFF101526),contentColor=CosmicIvory,
         shape=RoundedCornerShape(topStart=26.dp,topEnd=26.dp),scrimColor=CosmicNight.copy(alpha=.68f),
         dragHandle={Box(Modifier.padding(top=12.dp,bottom=6.dp).size(32.dp,3.dp).background(CosmicLavender.copy(alpha=.25f),RoundedCornerShape(3.dp)))}) {
         Column(Modifier.fillMaxWidth().heightIn(max=740.dp).background(Brush.linearGradient(listOf(Color(0xFF22223B),Color(0xFF101526)))).imePadding().padding(horizontal=20.dp).padding(top=18.dp,bottom=16.dp)) {
