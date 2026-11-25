@@ -127,7 +127,7 @@ private fun AnimatedPlanetaryEmblem(seconds:()->Float,exit:()->Float,modifier:Mo
     val satelliteMeasure=remember {PathMeasure().apply {setPath(satellite,false)}}
     val segment=remember {Path()}
     val centerStar=remember {Path().apply {moveTo(71f,60f);quadraticTo(71f,71f,82f,71f);quadraticTo(71f,71f,71f,82f);quadraticTo(71f,71f,60f,71f);quadraticTo(71f,71f,71f,60f);close()}}
-    Canvas(modifier.graphicsLayer {scaleX=1+exit()*.12f;scaleY=scaleX}) {
+    Canvas(modifier.graphicsLayer {scaleX=if(reduced) 1f else 1+exit()*.12f;scaleY=scaleX}) {
         scale(size.minDimension/142f,pivot=Offset.Zero) {
             val t=seconds()
             val c=Offset(71f,71f)
