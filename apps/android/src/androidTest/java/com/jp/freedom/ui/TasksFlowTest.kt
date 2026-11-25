@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
@@ -214,6 +217,20 @@ class TasksFlowTest {
         compose.onNodeWithText("Archive task").assertIsNotEnabled()
         compose.onNodeWithText("This task can’t be changed while its session is active, awaiting review, or resting.").assertIsDisplayed()
     }
+    @Test fun compactLayoutKeepsCreateActionReachable() {
+        compose.setContent { FocusTheme {TasksScreen(emptyList(),emptyList(),{}, {TaskSaveResult.Saved},{TaskMutationResult.Saved})} }
+        compose.onNodeWithTag("task-primary-action").assertIsDisplayed()
+        capture("tasks-small-top")
+        compose.onNode(hasScrollAction()).performScrollToIndex(3)
+        compose.onNodeWithText("No tasks yet").assertIsDisplayed()
+        compose.onNodeWithTag("task-primary-action").assertIsDisplayed()
+        capture("tasks-small-scrolled")
+        compose.onNodeWithTag("task-primary-action").performClick()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        compose.onNodeWithTag("task-editor-submit").assertIsDisplayed()
+        capture("tasks-small-sheet")
+    }
+
     private fun capture(name:String) {
         compose.waitForIdle()
         val instrumentation=InstrumentationRegistry.getInstrumentation()
