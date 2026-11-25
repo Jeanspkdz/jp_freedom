@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { native ->
                 val icon=native.iconView
-                if(icon==null) native.remove() else icon.animate().alpha(0f).setDuration(100).withEndAction {native.remove()}.start()
+                if(icon==null || savedInstanceState!=null || intent.action!=android.content.Intent.ACTION_MAIN) native.remove()
+                else icon.animate().alpha(0f).setDuration(100).withEndAction {native.remove()}.start()
             }
         }
         enableEdgeToEdge(
