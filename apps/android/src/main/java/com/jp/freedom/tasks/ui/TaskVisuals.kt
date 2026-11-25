@@ -85,19 +85,7 @@ internal fun taskAnimationTime(enabled:Boolean=true): State<Float> {
 
 @Composable
 internal fun TasksHeader(onBack:()->Unit,detail:Boolean=false) {
-    val source=remember {MutableInteractionSource()}
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if(pressed) .94f else 1f,tween(160),label="Back press")
-    Row(Modifier.fillMaxWidth().padding(top=4.dp,bottom=17.dp),verticalAlignment=Alignment.CenterVertically) {
-        IconButton(onClick=onBack,interactionSource=source,modifier=Modifier.size(48.dp).graphicsLayer {scaleX=scale;scaleY=scale}) {
-            Box(Modifier.size(39.dp).background(TaskLavender.copy(alpha=.04f),CircleShape).border(.7.dp,TaskLavender.copy(alpha=.16f),CircleShape),contentAlignment=Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack,if(detail) "Tasks" else "Back",Modifier.size(18.dp),tint=TaskLavender)
-            }
-        }
-        Text("YOUR UNIVERSE",Modifier.weight(1f).padding(start=10.dp),color=TaskSecondary,fontSize=10.sp,letterSpacing=2.sp)
-        Canvas(Modifier.size(13.dp)) {sparkle(center,5.dp.toPx(),TaskGold)}
-        Text("Tally.",Modifier.padding(start=5.dp),color=TaskIvory,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
-    }
+    UniverseHeader(onBack,if(detail) "Tasks" else "Back")
 }
 
 @Composable

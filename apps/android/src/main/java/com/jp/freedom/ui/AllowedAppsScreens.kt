@@ -2,6 +2,7 @@ package com.jp.freedom.ui
 
 import com.jp.freedom.preferences.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.platform.LocalContext
@@ -84,15 +85,9 @@ fun AllowedAppsListsScreen(
         containerColor = Color.Transparent,
         contentColor = PrefWhite,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = { Text("Allowed apps lists") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
+            Column(Modifier.statusBarsPadding().padding(horizontal = 24.dp)) {
+                UniverseHeader(onBack)
+            }
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -109,6 +104,7 @@ fun AllowedAppsListsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                Text("Allowed apps lists",style = MaterialTheme.typography.headlineSmall,color = PrefWhite,modifier = Modifier.padding(bottom = 12.dp))
                 Text(
                     if (selectionMode) "Choose which apps stay available during your session. All other apps will be blocked."
                     else "Manage reusable lists of apps that stay available during a session.",
@@ -275,15 +271,9 @@ fun AllowedAppsListEditorScreen(
         containerColor = Color.Transparent,
         contentColor = PrefWhite,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = { Text(if (existingList == null) "New list" else "Edit list") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
+            Column(Modifier.statusBarsPadding().padding(horizontal = 24.dp)) {
+                UniverseHeader(onBack)
+            }
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -319,6 +309,7 @@ fun AllowedAppsListEditorScreen(
             modifier = Modifier.fillMaxSize().padding(inset).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(if (existingList == null) "New list" else "Edit list",style = MaterialTheme.typography.headlineSmall,color = PrefWhite)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(AllowedAppsListPolicy.MAX_NAME_LENGTH); error = null },

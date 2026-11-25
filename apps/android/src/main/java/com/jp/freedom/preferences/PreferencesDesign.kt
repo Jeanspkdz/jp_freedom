@@ -73,20 +73,7 @@ internal fun PreferencesSpace(content: @Composable BoxScope.() -> Unit) {
 
 @Composable
 internal fun PreferencesHeader(onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp,bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Box(Modifier.size(39.dp).background(PrefLavender.copy(alpha = .06f),CircleShape).border(.7.dp,PrefLavender.copy(alpha = .17f),CircleShape),contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back",Modifier.size(18.dp),tint = PrefLavender)
-            }
-        }
-        Text("YOUR UNIVERSE",Modifier.weight(1f).padding(start = 10.dp),color = PrefText,fontSize = 10.sp,lineHeight = 14.sp,letterSpacing = 2.sp)
-        Text("Tally",color = PrefWhite,fontSize = 18.sp,fontWeight = FontWeight.SemiBold)
-        Canvas(Modifier.padding(start = 6.dp).size(12.dp)) {
-            val c = center; val r = size.minDimension*.45f
-            val path = Path().apply { moveTo(c.x,c.y-r); quadraticTo(c.x+r*.15f,c.y-r*.15f,c.x+r,c.y); quadraticTo(c.x+r*.15f,c.y+r*.15f,c.x,c.y+r); quadraticTo(c.x-r*.15f,c.y+r*.15f,c.x-r,c.y); quadraticTo(c.x-r*.15f,c.y-r*.15f,c.x,c.y-r); close() }
-            drawPath(path,PrefGold,style = Stroke(.8.dp.toPx()))
-        }
-    }
+    UniverseHeader(onBack)
 }
 
 @Composable
