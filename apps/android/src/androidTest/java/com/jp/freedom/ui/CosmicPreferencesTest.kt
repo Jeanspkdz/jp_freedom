@@ -1,6 +1,10 @@
 package com.jp.freedom.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +18,33 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CosmicPreferencesTest {
     @get:Rule val compose = createComposeRule()
+
+
+    @Test fun confirmationActionsStayAtBottomWhenDetailsScroll() {
+        var page by mutableIntStateOf(0)
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxWidth().height(550.dp).testTag("detail-viewport")) {
+                when(page) {
+                    0 -> DurationPreference(240,30,1440,30,listOf(30,60,120,180,240,360),false) {}
+                    1 -> DurationPreference(15,1,60,1,listOf(5,10,15,20,30,60),true) {}
+                    2 -> ReminderPreferences("21:00",false,{}) {}
+                    3 -> WebsitePreferences((1..20).map {"site$it.test"},false) {}
+                    4 -> FocusAreaPreferences(emptyList()) {}
+                    5 -> SyncPreferences(com.jp.freedom.sync.SyncConfiguration("https://example.test",true),com.jp.freedom.data.SyncStatus.UP_TO_DATE,1,null,{_,_->},{},{emptyList()},{},null)
+                }
+            }
+        } }
+        for(index in 0..5) {
+            compose.runOnIdle {page=index}
+            val footer=compose.onNodeWithTag("preference-bottom-actions")
+            footer.assertIsDisplayed()
+            val before=footer.fetchSemanticsNode().boundsInRoot
+            val viewport=compose.onNodeWithTag("detail-viewport").fetchSemanticsNode().boundsInRoot
+            assertEquals(viewport.bottom,before.bottom,1f)
+            compose.onNode(hasScrollAction()).performTouchInput {swipeUp()}
+            assertEquals(before,footer.fetchSemanticsNode().boundsInRoot)
+        }
+    }
 
     @Test fun goalAllowsFullDayAndOnlySavesExplicitly() {
         var saved: Int? = null

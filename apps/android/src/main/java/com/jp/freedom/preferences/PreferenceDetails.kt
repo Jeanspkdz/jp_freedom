@@ -37,6 +37,11 @@ internal fun preferredTime(value: String): String {
 @Composable
 internal fun DurationPreference(initial: Int,min: Int,max: Int,step: Int,presets: List<Int>,rest: Boolean,onSave: (Int) -> Unit) {
     var selected by rememberSaveable(initial) { mutableIntStateOf(initial.coerceIn(min,max)) }
+    PreferenceDetailLayout(
+        if (rest) "Break duration" else "Daily goal",
+        if (rest) "Give your attention a little breathing room." else "A little commitment, one orbit at a time.",
+        actions = { PreferencePrimaryButton("Save changes") { onSave(selected) } },
+    ) {
     SettingsGroup {
         Column(Modifier.padding(20.dp),verticalArrangement = Arrangement.spacedBy(18.dp),horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(if (rest) Icons.Outlined.Coffee else Icons.Outlined.TrackChanges,null,Modifier.padding(top = 7.dp).size(26.dp),tint = PrefGold)
@@ -64,7 +69,7 @@ internal fun DurationPreference(initial: Int,min: Int,max: Int,step: Int,presets
         }
     }
     PreferenceCaption(if (rest) "Phone restrictions pause during your rest timer after a saved session review." else "Your recorded study time is compared with this daily goal.")
-    PreferencePrimaryButton("Save changes") { onSave(selected) }
+    }
 }
 
 @Composable
@@ -76,6 +81,9 @@ internal fun FocusAreaPreferences(areas: List<FocusArea>,onChange: (List<FocusAr
             onChange(FocusAreaPolicy.prepare(areas+FocusArea(java.util.UUID.randomUUID().toString(),clean))); name=""
         }
     }
+    PreferenceDetailLayout("Focus areas","Give your time a sense of direction.",actions = {
+        if (areas.size<2) PreferencePrimaryButton("Add focus area",name.isNotBlank() && areas.none {it.name.equals(name.trim(),true)}) {add()}
+    }) {
     PreferenceStatus("${areas.size} of 2 areas",PrefLavender)
     SettingsGroup {
         if (areas.isEmpty()) Column(Modifier.padding(18.dp)) { PreferenceCaption("No focus areas yet. Add your first priority below.") }
@@ -91,8 +99,8 @@ internal fun FocusAreaPreferences(areas: List<FocusArea>,onChange: (List<FocusAr
     if (areas.size<2) {
         CosmicTextInput(name,{name=it.take(40)},"New focus area",onDone = {add()})
         if (name.isNotBlank() && areas.any { it.name.equals(name.trim(),true) }) Text("This focus area already exists.",color = PrefRose,style = MaterialTheme.typography.bodySmall)
-        PreferencePrimaryButton("Add focus area",name.isNotBlank() && areas.none {it.name.equals(name.trim(),true)}) {add()}
     } else PreferenceCaption("You can keep up to two focus areas. Remove one to make room for another.")
+    }
 }
 
 @Composable
@@ -135,6 +143,9 @@ internal fun WebsitePreferences(domains: List<String>,locked: Boolean,onChange: 
             is BlocklistValidation.InvalidDomain -> error="Enter a domain such as example.com."
         }
     }
+    PreferenceDetailLayout("Blocked websites","Leave a little more space for what matters.",actions = {
+        PreferencePrimaryButton("Add website",draft.isNotBlank()) {add()}
+    }) {
     PreferenceStatus("${domains.size} blocked domains",PrefLavender)
     if (locked) SettingsGroup { Text("A study session is active. You can add websites; existing ones stay blocked until it ends.",Modifier.padding(15.dp),color = PrefGold,style = MaterialTheme.typography.bodyMedium) }
     SettingsGroup {
@@ -150,13 +161,16 @@ internal fun WebsitePreferences(domains: List<String>,locked: Boolean,onChange: 
     }
     CosmicTextInput(draft,{draft=it;error=null},"Domain",error = error!=null,onDone = {if(draft.isNotBlank()) add()})
     error?.let { Text(it,color = PrefRose,style = MaterialTheme.typography.bodySmall) }
-    PreferencePrimaryButton("Add website",draft.isNotBlank()) {add()}
+    }
 }
 
 @Composable
 internal fun ReminderPreferences(initial: String,notifications: Boolean,onNotifications: () -> Unit,onSave: (String) -> Unit) {
     var draft by rememberSaveable(initial) { mutableStateOf(initial) }
     var picker by rememberSaveable { mutableStateOf(false) }
+    PreferenceDetailLayout("Daily review reminder","A gentle reminder, once a day.",actions = {
+        PreferencePrimaryButton("Save reminder") {onSave(draft)}
+    }) {
     PreferenceStatus(if(notifications) "Notifications allowed" else "Notification permission needed",if(notifications) PrefMint else PrefGold)
     OutlinedButton(onClick = onNotifications,modifier = Modifier.fillMaxWidth(),shape = RoundedCornerShape(12.dp)) { Text(if(notifications) "Manage notifications" else "Allow notifications",color = if(notifications) PrefLavender else PrefGold) }
     Surface(onClick = {picker=true},color = Color.Transparent,shape = RoundedCornerShape(19.dp),modifier = Modifier.fillMaxWidth()) {
@@ -173,7 +187,7 @@ internal fun ReminderPreferences(initial: String,notifications: Boolean,onNotifi
         }
     }
     PreferenceCaption("Choose a moment to reflect on your day. The reminder uses your phone's local time.")
-    PreferencePrimaryButton("Save reminder") {onSave(draft)}
+    }
     if (picker) TimeWheelPickerDialog("Daily review reminder",runCatching {LocalTime.parse(draft)}.getOrDefault(LocalTime.of(21,0)),{picker=false},{draft=it.toString();picker=false})
 }
 
@@ -181,6 +195,9 @@ internal fun ReminderPreferences(initial: String,notifications: Boolean,onNotifi
 @Composable
 internal fun HistoryPreferences(count: Int,onClear: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
+    PreferenceDetailLayout("Study history","The moments that brought you here.",actions = {
+        OutlinedButton(onClick = {confirm=true},enabled = count>0,modifier = Modifier.fillMaxWidth().heightIn(min=54.dp),shape = RoundedCornerShape(13.dp),border = BorderStroke(.7.dp,PrefRose.copy(alpha = if(count>0) .4f else .12f))) { Text("Clear history",color = if(count>0) PrefRose else PrefMuted) }
+    }) {
     SettingsGroup {
         Column(Modifier.fillMaxWidth().padding(28.dp),horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PreferenceIcon(Icons.Outlined.History)
@@ -192,8 +209,8 @@ internal fun HistoryPreferences(count: Int,onClear: () -> Unit) {
         Column(Modifier.padding(18.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Clear study history",color = PrefRose,fontWeight = FontWeight.Medium)
             PreferenceCaption("Permanently remove your study history. This action cannot be undone.")
-            OutlinedButton(onClick = {confirm=true},enabled = count>0,modifier = Modifier.fillMaxWidth(),shape = RoundedCornerShape(13.dp),border = BorderStroke(.7.dp,PrefRose.copy(alpha = if(count>0) .4f else .12f))) { Text("Clear history",color = if(count>0) PrefRose else PrefMuted) }
         }
+    }
     }
     if (confirm) ModalBottomSheet(onDismissRequest = {confirm=false},containerColor = Color(0xFF12192C)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp,vertical = 12.dp),verticalArrangement = Arrangement.spacedBy(15.dp)) {

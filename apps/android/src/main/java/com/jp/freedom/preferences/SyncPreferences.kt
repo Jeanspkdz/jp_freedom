@@ -36,6 +36,17 @@ internal fun SyncPreferences(configuration: SyncConfiguration,status: SyncStatus
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val busy = status == SyncStatus.SYNCING
+    PreferenceDetailLayout("Chrome synchronization","One universe, across your devices.",actions = {
+            PreferencePrimaryButton("Save connection",!busy) {
+                when(val result=SyncEndpoint.validate(endpoint)) {
+                    is EndpointValidation.Invalid -> error=result.explanation
+                    is EndpointValidation.Valid -> if(key.isBlank()&&!configuration.hasWriteToken) error="Enter your private key." else {
+                        onConfigure(result.endpoint,key.trim());key="";reveal=false
+                    }
+                }
+            }
+            PreferencePrimaryButton("Sync now",!busy&&configuration.hasWriteToken,onSync)
+    }) {
     SettingsGroup {
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             PreferenceStatus(syncLabel(status),if(status==SyncStatus.UP_TO_DATE) PrefMint else PrefGold)
@@ -55,15 +66,7 @@ internal fun SyncPreferences(configuration: SyncConfiguration,status: SyncStatus
             })
             PreferenceCaption("Your private key is encrypted using Android Keystore. Leave it blank to keep the saved key.")
             error?.let { Text(it,color=PrefRose) }
-            PreferencePrimaryButton("Save connection",!busy) {
-                when(val result=SyncEndpoint.validate(endpoint)) {
-                    is EndpointValidation.Invalid -> error=result.explanation
-                    is EndpointValidation.Valid -> if(key.isBlank()&&!configuration.hasWriteToken) error="Enter your private key." else {
-                        onConfigure(result.endpoint,key.trim());key="";reveal=false
-                    }
-                }
-            }
-            PreferencePrimaryButton("Sync now",!busy&&configuration.hasWriteToken,onSync)
+
         }
     }
     if(status==SyncStatus.ERROR || conflicts.isNotEmpty()) {
@@ -85,6 +88,7 @@ internal fun SyncPreferences(configuration: SyncConfiguration,status: SyncStatus
                 }
             }
         }
+    }
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -155,6 +156,30 @@ internal fun PreferencePrimaryButton(text: String, enabled: Boolean = true, onCl
 
 @Composable
 internal fun PreferenceCaption(text: String) { Text(text,color = PrefText,style = MaterialTheme.typography.bodyMedium) }
+
+/** Keep confirmation reachable while long content and the keyboard use the remaining space. */
+@Composable
+internal fun PreferenceDetailLayout(
+    title: String,
+    subtitle: String,
+    actions: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PreferencesTitle(title, subtitle)
+            content()
+        }
+        Column(
+            Modifier.fillMaxWidth().testTag("preference-bottom-actions").padding(top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = actions,
+        )
+    }
+}
 
 @Composable
 internal fun PreferenceStatus(label: String,color: Color) {

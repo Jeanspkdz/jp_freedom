@@ -71,9 +71,10 @@ internal fun CosmicPreferences(
                     (fadeIn(tween(270)) + slideInHorizontally(tween(270, easing = LinearOutSlowInEasing)) { it/12 }) togetherWith
                     (fadeOut(tween(180)) + slideOutHorizontally(tween(230)) { -it/16 })
             }, label = "Preferences navigation") { current ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxSize()) {
                     when (current) {
                         PreferencesPage.OVERVIEW -> {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             PreferencesTitle("Settings","A little alignment makes a world of difference.",overview = true)
                             SettingsSection("Focus & rhythm") {
                                 SettingsItem(Icons.Outlined.TrackChanges,"Daily goal","Make room for focused work",durationLabel(settings.studyHoursTargetMinutes)) { page = PreferencesPage.GOAL }
@@ -108,42 +109,38 @@ internal fun CosmicPreferences(
                                 }
                             }
                         }
+                        }
                         PreferencesPage.GOAL -> {
-                            PreferencesTitle("Daily goal","A little commitment, one orbit at a time.")
                             DurationPreference(settings.studyHoursTargetMinutes,30,MAX_STUDY_HOURS_TARGET_MINUTES,30,listOf(30,60,120,180,240,360),false) { selected ->
                                 onSettingsChange(settings.copy(studyHoursTargetMinutes = selected)); page = PreferencesPage.OVERVIEW
                             }
                         }
                         PreferencesPage.BREAK -> {
-                            PreferencesTitle("Break duration","Give your attention a little breathing room.")
                             DurationPreference(settings.breakMinutes,1,60,1,listOf(5,10,15,20,30,60),true) { selected ->
                                 onSettingsChange(settings.copy(breakMinutes = selected)); page = PreferencesPage.OVERVIEW
                             }
                         }
                         PreferencesPage.AREAS -> {
-                            PreferencesTitle("Focus areas","Give your time a sense of direction.")
                             FocusAreaPreferences(focusAreas,onFocusAreasChange)
                         }
                         PreferencesPage.PROTECTION -> {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             PreferencesTitle("Phone protection","Your space to focus, protected by Android.")
                             ProtectionPreferences(siteFilterEnabled,accessibilityEnabled,exactAlarmsAllowed,onRequestSiteFilter,onOpenAccessibilitySettings,onRequestExactAlarmAccess)
                         }
+                        }
                         PreferencesPage.WEBSITES -> {
-                            PreferencesTitle("Blocked websites","Leave a little more space for what matters.")
                             WebsitePreferences(desktopBlockedDomains,activeFocusBlock,onDesktopDomainsChange)
                         }
                         PreferencesPage.REMINDER -> {
-                            PreferencesTitle("Daily review reminder","A gentle reminder, once a day.")
                             ReminderPreferences(dailyReviewReminderTime,notificationsAllowed,onRequestNotificationPermission) { time ->
                                 onDailyReviewReminderTimeChange(time); page = PreferencesPage.OVERVIEW
                             }
                         }
                         PreferencesPage.HISTORY -> {
-                            PreferencesTitle("Study history","The moments that brought you here.")
                             HistoryPreferences(studyHistoryCount,onClearStudyHistory)
                         }
                         PreferencesPage.SYNC -> {
-                            PreferencesTitle("Chrome synchronization","One universe, across your devices.")
                             SyncPreferences(syncConfiguration,syncStatus,syncRevision,syncMessage,onConfigureSync,onSyncNow,onLoadReviewConflicts,onResolveReviewConflict,onResolveInspectedReview)
                         }
                     }

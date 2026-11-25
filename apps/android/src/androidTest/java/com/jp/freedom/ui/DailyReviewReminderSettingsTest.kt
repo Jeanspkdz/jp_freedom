@@ -97,7 +97,7 @@ class DailyReviewReminderSettingsTest {
         compose.waitForIdle()
 
         assertEquals(initialTime, DailyReviewReminder.time(context))
-        compose.onNodeWithText("Save reminder").performScrollTo().performClick()
+        compose.onNodeWithText("Save reminder").assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertNotEquals(initialTime.toString(), displayedTime)
         assertEquals(LocalTime.parse(displayedTime), DailyReviewReminder.time(context))
