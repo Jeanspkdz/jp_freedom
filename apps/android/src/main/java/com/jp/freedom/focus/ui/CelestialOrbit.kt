@@ -54,7 +54,8 @@ internal fun CelestialDurationSelector(minutes:Int,range:Int,onChange:(Int)->Uni
                     fun angle(at:Offset):Float {val d=at-center;val a=atan2(d.x,-d.y);return if(a<0) a+(2*PI).toFloat() else a}
                     var previous=angle(down.position)
                     var accumulated=if(current>range/2 && (previous<.25f||previous>6f)) (2*PI).toFloat() else previous
-                    fun applyAngle() {val next=orbitMinutes(accumulated,range);if(next!=current) {change(next);haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}}
+                    var lastApplied=current
+                    fun applyAngle() {val next=orbitMinutes(accumulated,range);if(next!=lastApplied) {lastApplied=next;change(next);haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}}
                     dragging=true
                     down.consume()
                     applyAngle()
@@ -62,7 +63,7 @@ internal fun CelestialDurationSelector(minutes:Int,range:Int,onChange:(Int)->Uni
                         do {
                             val event=awaitPointerEvent()
                             val pointer=event.changes.firstOrNull {it.id==down.id} ?: break
-                            if(pointer.pressed) {
+                            if(pointer.pressed||pointer.previousPressed) {
                                 val raw=angle(pointer.position)
                                 accumulated=boundedOrbitAngle(previous,raw,accumulated)
                                 previous=raw
@@ -122,7 +123,7 @@ private fun OrbitArtwork(progress:Float,active:Boolean,modifier:Modifier) {
             }
             repeat(4) {i->val a=i*(PI/2).toFloat();val v=Offset(sin(a),-cos(a));drawLine(CosmicLavender.copy(alpha=.35f),c+v*(outer-2),c+v*(outer+3),.8f)}
             if(progress>0) rotate(-90f,c) {
-                drawArc(if(active) Brush.sweepGradient(listOf(CosmicGold,CosmicGold),c) else Brush.sweepGradient(listOf(Color(0xFFA78CE5),Color(0xFFD1BAFA),CosmicGold),c),0f,360f*progress,false,c-Offset(radius,radius),Size(radius*2,radius*2),style=Stroke(3f,cap=StrokeCap.Round))
+                drawArc(if(active) Brush.sweepGradient(listOf(CosmicGold,CosmicGold),c) else Brush.sweepGradient(0f to Color(0xFFA78CE5),(progress*.55f) to Color(0xFFD1BAFA),progress to CosmicGold,1f to CosmicGold,center=c),0f,360f*progress,false,c-Offset(radius,radius),Size(radius*2,radius*2),style=Stroke(3f,cap=StrokeCap.Round))
             }
             fun satellite(r:Float,a:Float,core:Float,color:Color) {
                 val at=c+Offset(sin(a),-cos(a))*r

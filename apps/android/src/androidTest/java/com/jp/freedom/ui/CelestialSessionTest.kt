@@ -101,6 +101,18 @@ class CelestialSessionTest {
         compose.runOnIdle {assertEquals(1,starts)}
     }
 
+    @Test fun compactLayoutKeepsStartAndConfirmationReachable() {
+        compose.setContent {FocusTheme {fixture()}}
+        compose.onNodeWithTag("start-focus-session").assertIsDisplayed()
+        capture("session-compact-top")
+        compose.onNodeWithText("Focus area").performScrollTo().assertIsDisplayed()
+        capture("session-compact-configuration")
+        compose.onNodeWithTag("start-focus-session").performClick()
+        compose.onNodeWithTag("confirm-focus-session").assertIsDisplayed()
+        compose.onNodeWithText("Not yet").assertIsDisplayed()
+        capture("session-compact-confirmation")
+    }
+
     @Composable private fun fixture(onStart:()->Unit={}) {
         StudyTimerScreen(null,null,emptyList(),emptyList(),false,AllowedAppsList.ESSENTIALS,{}, {_,_,_,_->onStart()},{true},{},{},{},{},{_,_->},onEndBreak={})
     }
@@ -108,6 +120,8 @@ class CelestialSessionTest {
     private fun capture(name:String) {
         compose.waitForIdle()
         val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(400)
         val folder=File(instrumentation.targetContext.getExternalFilesDir(null),"session-qa").apply {mkdirs()}
         val bitmap=instrumentation.uiAutomation.takeScreenshot()
         File(folder,"$name.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}

@@ -169,7 +169,7 @@ internal fun SessionWorkspace(
                 }
                 SessionPanel.CONFIRM->SessionSheet("PROTECT YOUR ATTENTION","Ready for liftoff?","For the next ${sessionDurationLabel(minutes)}, make space for what truly matters.",{panel=SessionPanel.NONE},dismissible=!busy,actions={
                     CosmicPrimaryButton(if(busy) "Starting…" else "Confirm & start",!busy,shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
-                        if(!busy) {submitted=true;onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)}
+                        if(!submitted&&!startInProgress) {submitted=true;onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)}
                     }
                     SessionCancel("Not yet",!busy) {panel=SessionPanel.NONE}
                 }) {
