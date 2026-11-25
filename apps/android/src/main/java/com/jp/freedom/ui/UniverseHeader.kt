@@ -31,7 +31,14 @@ internal fun UniverseHeader(onBack:()->Unit,backDescription:String="Back") {
             }
         }
         Text("YOUR UNIVERSE",Modifier.weight(1f).padding(start=10.dp),color=Color(0xFFB9ABD7),fontSize=10.sp,lineHeight=14.sp,letterSpacing=2.sp)
-        Canvas(Modifier.size(30.dp)) {
+        RingedPlanetMark()
+    }
+}
+
+@Composable
+internal fun RingedPlanetMark(modifier:Modifier=Modifier.size(30.dp)) {
+    val lavender=Color(0xFFC9B5FF)
+    Canvas(modifier) {
             val gold=Color(0xFFFFC582)
             val radius=size.minDimension*.29f
             drawCircle(lavender.copy(alpha=.05f),radius,center)
@@ -40,5 +47,4 @@ internal fun UniverseHeader(onBack:()->Unit,backDescription:String="Back") {
                 drawOval(gold,center-Offset(size.width*.47f,size.height*.14f),Size(size.width*.94f,size.height*.28f),style=Stroke(1.dp.toPx()))
             }
         }
-    }
 }

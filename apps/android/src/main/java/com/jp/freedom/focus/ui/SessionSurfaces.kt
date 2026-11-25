@@ -39,7 +39,7 @@ internal fun SessionRow(icon:ImageVector,title:String,subtitle:String,value:Stri
     Surface(onClick=onClick,color=Color.Transparent,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
             Box(Modifier.size(35.dp).background(CosmicLavender.copy(alpha=.05f),RoundedCornerShape(11.dp)).border(.7.dp,CosmicLavender.copy(alpha=.15f),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center) {
-                Icon(icon,null,Modifier.size(18.dp),tint=CosmicLavender)
+                if(icon==Icons.Outlined.Public) RingedPlanetMark(Modifier.size(21.dp)) else Icon(icon,null,Modifier.size(18.dp),tint=CosmicLavender)
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(title,color=CosmicIvory,fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Medium)
@@ -84,7 +84,7 @@ internal fun CustomDurationSheet(initial:Int,onDismiss:()->Unit,onSet:(Int)->Uni
     val value=draft.toIntOrNull()
     val valid=value!=null&&value in 1..MAX_SESSION_MINUTES
     SessionSheet("YOUR TIME, YOUR RHYTHM","Custom duration","Choose the amount of time you want to dedicate to this session.",onDismiss,actions={
-        CosmicPrimaryButton("Set duration",valid,shimmer=false,tag="set-session-duration") {if(valid) onSet(value!!)}
+        CosmicPrimaryButton("Set duration",valid,shimmer=false,tag="set-session-duration") {if(valid) onSet(value)}
         SessionCancel(onClick=onDismiss)
     }) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
