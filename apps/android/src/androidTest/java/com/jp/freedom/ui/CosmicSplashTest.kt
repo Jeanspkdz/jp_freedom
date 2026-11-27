@@ -2,6 +2,12 @@ package com.jp.freedom.ui
 
 import android.graphics.Bitmap
 import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.getOrNull
@@ -18,6 +24,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CosmicSplashTest {
     @get:Rule val compose=createComposeRule()
+
+    @Test fun completedEmblemRetainsItsPlanetaryOutline() {
+        compose.setContent {FocusTheme {
+            AnimatedPlanetaryEmblem({4.5f},{0f},Modifier.size(142.dp).background(Color(0xFF060817)).testTag("isolated-emblem"),false)
+        }}
+        val pixels=compose.onNodeWithTag("isolated-emblem").captureToImage().toPixelMap()
+        fun light(x:Float,y:Float):Float {
+            val color=pixels[(x/142f*pixels.width).toInt(),(y/142f*pixels.height).toInt()]
+            return (color.red+color.green+color.blue)/3
+        }
+        assertTrue("The lower planetary outline must remain visible after its tracing completes",light(71f,105f)-light(71f,111f)>.2f)
+    }
 
     @Test fun readinessRevealsDestinationWithoutWaitingForTheCinematicTimeline() {
         compose.mainClock.autoAdvance=false
