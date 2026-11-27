@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import com.jp.freedom.ui.rememberReducedMotion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /** Initialization and routing compose immediately. No minimum animation duration gates readiness. */
 @Composable
@@ -20,12 +23,22 @@ internal fun CosmicSplashHost(
     val exit=remember {Animatable(0f)}
     val fade=remember {Animatable(if(reducedMotion) 0f else 1f)}
     val visible=enabled&&!dismissed
-    LaunchedEffect(visible,reducedMotion,timeline) {
-        if(!visible) return@LaunchedEffect
+    val owner=LocalLifecycleOwner.current
+    var active by remember {mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    DisposableEffect(owner) {
+        val observer=LifecycleEventObserver {_,_->active=owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
+        owner.lifecycle.addObserver(observer)
+        onDispose {owner.lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(visible,reducedMotion,timeline,active) {
+        if(!visible||!active) return@LaunchedEffect
         if(reducedMotion) {
             elapsed.snapTo(4.5f)
             fade.animateTo(1f,tween(120))
-        } else elapsed.animateTo(4.5f,tween(timeline.durationMillis,easing=LinearEasing))
+        } else {
+            val remaining=(1f-elapsed.value/SplashVisualConfiguration.ReferenceSeconds).coerceIn(0f,1f)
+            elapsed.animateTo(SplashVisualConfiguration.ReferenceSeconds,tween((timeline.durationMillis*remaining).toInt(),easing=LinearEasing))
+        }
     }
     LaunchedEffect(ready,visible,reducedMotion) {
         if(visible&&ready) {

@@ -57,7 +57,7 @@ class CosmicSplashTest {
         var seconds by mutableFloatStateOf(0f)
         compose.setContent {FocusTheme {CosmicSplashScene(elapsedSeconds={seconds},lightweight=false)}}
         awaitTextures()
-        listOf(.35f to "splash-awakening",1.75f to "splash-convergence",2.95f to "splash-emblem",4.5f to "splash-final").forEach {(time,name)->
+        listOf(.15f to "splash-darkness",.35f to "splash-awakening",1.75f to "splash-convergence",2.95f to "splash-emblem",3.4f to "splash-decoration",4.5f to "splash-final").forEach {(time,name)->
             compose.runOnIdle {seconds=time}
             capture(name)
         }
