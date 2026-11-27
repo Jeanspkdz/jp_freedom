@@ -16,8 +16,15 @@ private val Gold = Color(0xFFFFD08D)
 @Composable
 internal fun AnimatedPlanetaryEmblem(seconds: () -> Float, exit: () -> Float, modifier: Modifier, reduced: Boolean) {
     // Start angles match the traced energy: planet at the top, orbit at its leftmost point.
-    val planet = remember { Path().apply { arcTo(Rect(37f,37f,105f,105f),-90f,360f,true) } }
-    val ellipse = remember { Path().apply { arcTo(Rect(8f,50f,134f,92f),180f,360f,true) } }
+    // Two semicircles avoid backends normalizing a 360-degree arc to an empty path.
+    val planet = remember { Path().apply {
+        arcTo(Rect(37f,37f,105f,105f),-90f,180f,true)
+        arcTo(Rect(37f,37f,105f,105f),90f,180f,false)
+    } }
+    val ellipse = remember { Path().apply {
+        arcTo(Rect(8f,50f,134f,92f),180f,180f,true)
+        arcTo(Rect(8f,50f,134f,92f),0f,180f,false)
+    } }
     val planetMeasure = remember { PathMeasure().apply { setPath(planet,false) } }
     val orbitMeasure = remember { PathMeasure().apply { setPath(ellipse,false) } }
     val segment = remember { Path() }
