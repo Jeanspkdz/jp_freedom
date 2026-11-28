@@ -20,6 +20,7 @@ internal fun splashEaseOut(value: Float): Float {
 
 /** Reference-space geometry; the orbit and its satellite use the same inclined ellipse. */
 internal object SplashVisualConfiguration {
+    const val FinalHoldMillis = 1000
     const val ReferenceSeconds = 4.5f
     const val BackgroundStars = 350
     const val ConvergenceParticles = 480

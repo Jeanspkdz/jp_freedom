@@ -61,6 +61,9 @@ class CosmicSplashTest {
         compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
         compose.onNodeWithText("Recovered active session").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(2300)
+        compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
+        assertEquals(4.5f,compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds],.001f)
+        compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Recovered active session").assertIsDisplayed()
         compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
         assertTrue(compose.mainClock.currentTime-animationStartedAt<4500)
@@ -88,6 +91,8 @@ class CosmicSplashTest {
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(2500)
+        compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Home destination").assertIsDisplayed()
     }
 

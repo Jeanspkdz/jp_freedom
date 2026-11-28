@@ -26,6 +26,7 @@ internal fun CosmicSplashHost(
     var dismissed by rememberSaveable { mutableStateOf(false) }
     var assetsReady by remember { mutableStateOf(false) }
     val elapsed = remember { Animatable(0f) }
+    val finalHold = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
     val fade = remember { Animatable(if (reducedMotion) 0f else 1f) }
     val visible = enabled && !dismissed
@@ -47,10 +48,14 @@ internal fun CosmicSplashHost(
             val remaining = (1f - elapsed.value / SplashVisualConfiguration.ReferenceSeconds).coerceIn(0f, 1f)
             elapsed.animateTo(SplashVisualConfiguration.ReferenceSeconds,
                 tween((timeline.durationMillis * remaining).toInt(), easing = LinearEasing))
+            finalHold.animateTo(1f, tween(
+                (SplashVisualConfiguration.FinalHoldMillis * (1f - finalHold.value)).toInt(),
+                easing = LinearEasing,
+            ))
         }
     }
     val entranceComplete by remember(reducedMotion) {
-        derivedStateOf { reducedMotion || elapsed.value >= SplashVisualConfiguration.ReferenceSeconds }
+        derivedStateOf { reducedMotion || finalHold.value >= 1f }
     }
     LaunchedEffect(ready, visible, reducedMotion, entranceComplete, active, canAnimate) {
         if (visible && ready && entranceComplete && active && canAnimate) {
