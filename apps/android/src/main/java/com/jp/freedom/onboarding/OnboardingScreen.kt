@@ -204,7 +204,6 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                     Text(if (saving) "Preparing your space…" else if (step == 0) "Get started" else if (step == 4) "Start first session" else "Continue", fontWeight = FontWeight.SemiBold)
                     if (!saving) Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 12.dp).size(16.dp))
                 }
-                if (step == 0) Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) { Caption("Five simple steps · About a minute") }
             }
                 }
         }

@@ -101,12 +101,12 @@ class CosmicOnboardingTest {
         click("Continue")
         click("Continue")
         click("Continue")
-        val actionBounds = compose.onNodeWithText("Go to home").fetchSemanticsNode().boundsInRoot
+        val actionBounds = compose.onNodeWithText("Start first session").fetchSemanticsNode().boundsInRoot
         val screenBounds = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue("Footer should stay near the bottom", screenBounds.bottom - actionBounds.bottom < screenBounds.height * .12f)
         compose.onNodeWithText("16h").assertExists()
         capture("footer")
-        click("Go to home")
+        click("Start first session")
         compose.waitUntil(10_000) { completed }
         assertEquals(960, FocusRepository(context).settings().studyHoursTargetMinutes)
     }
@@ -122,9 +122,9 @@ class CosmicOnboardingTest {
         compose.onNodeWithText("Confirm").performClick()
         click("Continue")
         compose.onNodeWithText("No areas yet").assertExists()
-        click("Go to home")
+        click("Start first session")
         compose.waitUntil(10_000) { destination != null }
-        assertEquals(false, destination)
+        assertEquals(true, destination)
         assertTrue(repository.focusAreas().isEmpty())
         assertNotEquals(LocalTime.of(21, 0), DailyReviewReminder.time(context))
     }
