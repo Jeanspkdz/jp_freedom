@@ -51,7 +51,9 @@ internal fun CosmicSplashHost(
                 tween((selectedTimeline.durationMillis * remaining).toInt(), easing = LinearEasing))
         }
     }
-    val entranceComplete = reducedMotion || elapsed.value >= SplashVisualConfiguration.ReferenceSeconds
+    val entranceComplete by remember(reducedMotion) {
+        derivedStateOf { reducedMotion || elapsed.value >= SplashVisualConfiguration.ReferenceSeconds }
+    }
     LaunchedEffect(ready, visible, reducedMotion, entranceComplete, active, canAnimate, diagnostic) {
         if (visible && ready && entranceComplete && active && canAnimate && !diagnostic) {
             exit.animateTo(1f, tween(if (reducedMotion) 120 else 400, easing = FastOutSlowInEasing))
