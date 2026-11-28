@@ -29,8 +29,6 @@ internal fun CosmicSplashHost(
     val exit = remember { Animatable(0f) }
     val fade = remember { Animatable(if (reducedMotion) 0f else 1f) }
     val visible = enabled && !dismissed
-    val diagnostic = rememberSplashDiagnostics({elapsed.value},ready,canAnimate)
-    val selectedTimeline = if(diagnostic) SplashTimeline.Cinematic else timeline
     val owner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(owner) {
@@ -38,7 +36,7 @@ internal fun CosmicSplashHost(
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(visible, reducedMotion, selectedTimeline, active, canAnimate, assetsReady) {
+    LaunchedEffect(visible, reducedMotion, timeline, active, canAnimate, assetsReady) {
         if (!visible || !active || !canAnimate || (!reducedMotion && !assetsReady)) return@LaunchedEffect
         // Native removal and resource upload precede the first animated reference frame.
         withFrameNanos { }
@@ -48,14 +46,14 @@ internal fun CosmicSplashHost(
         } else {
             val remaining = (1f - elapsed.value / SplashVisualConfiguration.ReferenceSeconds).coerceIn(0f, 1f)
             elapsed.animateTo(SplashVisualConfiguration.ReferenceSeconds,
-                tween((selectedTimeline.durationMillis * remaining).toInt(), easing = LinearEasing))
+                tween((timeline.durationMillis * remaining).toInt(), easing = LinearEasing))
         }
     }
     val entranceComplete by remember(reducedMotion) {
         derivedStateOf { reducedMotion || elapsed.value >= SplashVisualConfiguration.ReferenceSeconds }
     }
-    LaunchedEffect(ready, visible, reducedMotion, entranceComplete, active, canAnimate, diagnostic) {
-        if (visible && ready && entranceComplete && active && canAnimate && !diagnostic) {
+    LaunchedEffect(ready, visible, reducedMotion, entranceComplete, active, canAnimate) {
+        if (visible && ready && entranceComplete && active && canAnimate) {
             exit.animateTo(1f, tween(if (reducedMotion) 120 else 400, easing = FastOutSlowInEasing))
             dismissed = true
         }
@@ -75,6 +73,5 @@ internal fun CosmicSplashHost(
                     this[SplashReferenceSeconds] = elapsed.value
                 },
         )
-        if(diagnostic&&visible) SplashDiagnosticOverlay {elapsed.value}
     }
 }

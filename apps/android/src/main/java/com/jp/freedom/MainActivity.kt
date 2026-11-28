@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { native ->
-                android.util.Log.d("SplashPlayback","[DEBUG-splash] native exit callback uptime=${android.os.SystemClock.uptimeMillis()}")
                 native.remove()
                 nativeSplashGone = true
             }
