@@ -78,6 +78,7 @@ fun AllowedAppsListsScreen(
     onDelete: (AllowedAppsList) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<AllowedAppsList?>(null) }
+    var lockedListNotice by remember { mutableStateOf<AllowedAppsList?>(null) }
     val labelsByPackage = remember(installedApps) { installedApps.associate { it.packageName to it.label } }
     BackHandler(onBack = onBack)
     PreferencesSpace {
@@ -151,9 +152,15 @@ fun AllowedAppsListsScreen(
                     selected = selectedListId == list.id,
                     selectionMode = selectionMode,
                     locked = locked,
-                    onClick = { onSelect(list) },
-                    onEdit = { onEdit(list) },
-                    onDelete = { pendingDelete = list },
+                    onClick = {
+                        when {
+                            selectionMode -> onSelect(list)
+                            locked -> lockedListNotice = list
+                            else -> onEdit(list)
+                        }
+                    },
+                    onEdit = { if (locked) lockedListNotice = list else onEdit(list) },
+                    onDelete = { if (locked) lockedListNotice = list else pendingDelete = list },
                 )
             }
         }
@@ -174,6 +181,18 @@ fun AllowedAppsListsScreen(
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
         )
     }
+    lockedListNotice?.let { list ->
+        AlertDialog(
+            onDismissRequest = { lockedListNotice = null },
+            title = { Text("List in use") },
+            text = {
+                Text("“${list.name}” is attached to a study session that hasn't been fully closed. Finish the session and its review before editing or deleting this list.")
+            },
+            confirmButton = {
+                TextButton(onClick = { lockedListNotice = null }) { Text("OK") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -189,7 +208,7 @@ private fun AllowedAppsListCard(
 ) {
     val isEssentials = list.id == AllowedAppsList.ESSENTIALS_ID
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = selectionMode || (!isEssentials && !locked)) { if (selectionMode) onClick() else onEdit() },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = selectionMode || !isEssentials) { onClick() },
         colors = CardDefaults.cardColors(
             contentColor = PrefWhite,
             containerColor = if (selected && selectionMode) MaterialTheme.colorScheme.secondaryContainer
@@ -224,11 +243,11 @@ private fun AllowedAppsListCard(
             }
             if (!selectionMode && !isEssentials) Icon(Icons.Outlined.ChevronRight, null, tint = PrefLavender)
             if (!isEssentials) {
-                IconButton(onClick = onEdit, enabled = !locked) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Editar ${list.name}")
+                IconButton(onClick = onEdit, enabled = !selectionMode) {
+                    Icon(Icons.Outlined.Edit, contentDescription = if (locked) "Why can't I edit ${list.name}?" else "Edit ${list.name}")
                 }
-                IconButton(onClick = onDelete, enabled = !locked) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete ${list.name}")
+                IconButton(onClick = onDelete, enabled = !selectionMode) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = if (locked) "Why can't I delete ${list.name}?" else "Delete ${list.name}")
                 }
             }
         }
