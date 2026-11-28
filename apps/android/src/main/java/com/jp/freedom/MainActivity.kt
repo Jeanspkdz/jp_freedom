@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { native ->
+                android.util.Log.d("SplashPlayback","[DEBUG-splash] native exit callback uptime=${android.os.SystemClock.uptimeMillis()}")
                 val icon=native.iconView
                 if(icon==null || savedInstanceState!=null || intent.action!=android.content.Intent.ACTION_MAIN) native.remove()
                 else icon.animate().alpha(0f).setDuration(100).withEndAction {native.remove()}.start()
