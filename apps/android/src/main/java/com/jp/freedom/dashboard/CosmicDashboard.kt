@@ -56,6 +56,7 @@ internal fun CosmicDashboard(
         maxComets = 2,
         parallaxX = 9f,
         parallaxY = 8f,
+        asyncTextures = true,
     ) }
     Box(Modifier.fillMaxSize().background(DashboardNight).cosmicParallax(interaction)) {
         CosmicBackground(Modifier.fillMaxSize(), summary = .18f, style = environment, interaction = interaction)

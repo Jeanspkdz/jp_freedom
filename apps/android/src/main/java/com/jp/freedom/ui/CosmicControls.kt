@@ -41,6 +41,7 @@ internal fun CosmicTheme(content:@Composable ()->Unit) {
 internal fun rememberCosmicAnimationTime(enabled:Boolean=true): State<Float> {
     val owner=LocalLifecycleOwner.current
     val reduced=rememberReducedMotion()
+    val renderingEnabled=LocalCosmicRenderingEnabled.current
     var active by remember {mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(owner) {
         val observer=LifecycleEventObserver {_,_->active=owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
@@ -48,9 +49,9 @@ internal fun rememberCosmicAnimationTime(enabled:Boolean=true): State<Float> {
         onDispose {owner.lifecycle.removeObserver(observer)}
     }
     val time=remember {mutableFloatStateOf(0f)}
-    LaunchedEffect(active,reduced,enabled) {
+    LaunchedEffect(active,reduced,enabled,renderingEnabled) {
         if(reduced) {time.floatValue=0f;return@LaunchedEffect}
-        if(!active||!enabled) return@LaunchedEffect
+        if(!active||!enabled||!renderingEnabled) return@LaunchedEffect
         var previous=withFrameNanos {it}
         while(true) withInfiniteAnimationFrameNanos { now ->
             time.floatValue+=((now-previous)/1_000_000_000f).coerceIn(0f,.05f)

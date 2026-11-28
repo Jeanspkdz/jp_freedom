@@ -19,6 +19,7 @@ import com.jp.freedom.ui.FocusApp
 import com.jp.freedom.ui.FocusTheme
 
 class MainActivity : ComponentActivity() {
+    private var nativeSplashGone by mutableStateOf(android.os.Build.VERSION.SDK_INT < 31)
     private lateinit var repository: FocusRepository
     private var resumeVersion by mutableIntStateOf(0)
     private var blockedReason by mutableStateOf<BlockedReason?>(null)
@@ -33,9 +34,8 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { native ->
                 android.util.Log.d("SplashPlayback","[DEBUG-splash] native exit callback uptime=${android.os.SystemClock.uptimeMillis()}")
-                val icon=native.iconView
-                if(icon==null || savedInstanceState!=null || intent.action!=android.content.Intent.ACTION_MAIN) native.remove()
-                else icon.animate().alpha(0f).setDuration(100).withEndAction {native.remove()}.start()
+                native.remove()
+                nativeSplashGone = true
             }
         }
         enableEdgeToEdge(
@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     openDailyReviewVersion = openDailyReviewVersion,
                     requestedDailyReviewDate = requestedDailyReviewDate,
                     showLaunchSplash = savedInstanceState == null && intent.action == android.content.Intent.ACTION_MAIN,
+                    launchSplashReady = nativeSplashGone,
                 )
             }
         }

@@ -92,6 +92,7 @@ fun FocusApp(
     openDailyReviewVersion: Int,
     requestedDailyReviewDate: String?,
     showLaunchSplash: Boolean = false,
+    launchSplashReady: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -335,7 +336,7 @@ fun FocusApp(
         }
     }
 
-    TallySplashHost(ready = stateLoaded, enabled = showLaunchSplash) {
+    TallySplashHost(ready = stateLoaded, enabled = showLaunchSplash, canAnimate = launchSplashReady) {
     when (page) {
         AppPage.ONBOARDING -> if (stateLoaded) com.jp.freedom.onboarding.OnboardingScreen(
             repository = repository,

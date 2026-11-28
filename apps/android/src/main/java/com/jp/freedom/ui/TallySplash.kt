@@ -8,10 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.jp.freedom.startup.ui.CosmicSplashHost
 
-/** The destination initializes below the entrance and becomes available as soon as it is ready. */
+/** App state loads beneath the complete launch entrance. Warm returns bypass this host. */
 @Composable
-fun TallySplashHost(ready:Boolean,enabled:Boolean,content:@Composable ()->Unit) {
-    CosmicSplashHost(ready,enabled,content=content)
+fun TallySplashHost(ready:Boolean,enabled:Boolean,canAnimate:Boolean=true,content:@Composable ()->Unit) {
+    CosmicSplashHost(ready,enabled,canAnimate=canAnimate,content=content)
 }
 
 /** Android's Remove animations setting is the native equivalent of prefers-reduced-motion. */

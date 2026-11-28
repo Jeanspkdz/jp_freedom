@@ -50,6 +50,11 @@ class CosmicSplashTest {
         }}
         compose.mainClock.advanceTimeBy(64)
         compose.runOnIdle {assertTrue(initialized)}
+        compose.waitUntil(30000) {
+            compose.mainClock.advanceTimeByFrame()
+            (compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config.getOrNull(SplashReferenceSeconds) ?: 0f)>0f
+        }
+        val animationStartedAt=compose.mainClock.currentTime
         compose.onNodeWithText("Recovered active session").assertDoesNotExist()
         compose.runOnIdle {ready=true}
         compose.mainClock.advanceTimeBy(500)
@@ -58,7 +63,7 @@ class CosmicSplashTest {
         compose.mainClock.advanceTimeBy(2300)
         compose.onNodeWithText("Recovered active session").assertIsDisplayed()
         compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
-        assertTrue(compose.mainClock.currentTime<4500)
+        assertTrue(compose.mainClock.currentTime-animationStartedAt<4500)
     }
 
     @Test fun disabledEntranceDoesNotMaskAnExistingDestination() {

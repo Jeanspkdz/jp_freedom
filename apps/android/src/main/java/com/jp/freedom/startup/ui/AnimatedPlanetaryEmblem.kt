@@ -14,7 +14,7 @@ private val Lavender = Color(0xFFC9B5FF)
 private val Gold = Color(0xFFFFD08D)
 
 @Composable
-internal fun AnimatedPlanetaryEmblem(seconds: () -> Float, exit: () -> Float, modifier: Modifier, reduced: Boolean) {
+internal fun AnimatedPlanetaryEmblem(seconds: () -> Float, exit: () -> Float, modifier: Modifier, reduced: Boolean, ambientSeconds: () -> Float = {0f}) {
     // Start angles match the traced energy: planet at the top, orbit at its leftmost point.
     // Two semicircles avoid backends normalizing a 360-degree arc to an empty path.
     val planet = remember { Path().apply {
@@ -40,7 +40,7 @@ internal fun AnimatedPlanetaryEmblem(seconds: () -> Float, exit: () -> Float, mo
             val t=seconds()
             val center=Offset(71f,71f)
             val halo=splashSmooth(splashPhase(t,1.4f,2f))
-            val haloOpacity=halo*(.8f-.5f*halo)
+            val haloOpacity=halo*(.8f-.5f*halo)*(if(reduced) 1f else .92f+.08f*sin(ambientSeconds()*.8f))
             // Both halos dissolve to transparent; they never form an independent disc.
             drawCircle(Brush.radialGradient(listOf(Color(0xFF644BB2).copy(alpha=halo*.11f),Color.Transparent),center,110f),110f,center)
             scale(if(reduced) 1f else .45f+halo*.55f,pivot=center) {

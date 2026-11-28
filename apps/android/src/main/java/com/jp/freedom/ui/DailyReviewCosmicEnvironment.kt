@@ -42,7 +42,11 @@ internal data class CosmicEnvironmentStyle(
     val asyncTextures: Boolean = false,
     val textureEdge: Int? = null,
     val sharedGalaxyTexture: Boolean = false,
+    val nebulaTextureEdge: Int? = null,
 )
+
+/** Hidden startup destinations keep their data and cached assets, without rendering beneath the splash. */
+internal val LocalCosmicRenderingEnabled = staticCompositionLocalOf { true }
 
 /** Plain targets are sampled by the drawing clock, without recomposing the review content. */
 internal class CosmicInteraction { var target = Offset.Zero }
@@ -141,6 +145,7 @@ internal fun CosmicBackground(
     reduceMotion: Boolean = false,
 ) {
     val reduced = rememberReducedMotion() || reduceMotion
+    val renderingEnabled = LocalCosmicRenderingEnabled.current
     val owner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(owner) {
@@ -168,9 +173,10 @@ internal fun CosmicBackground(
         }
     }
     val galaxies=if(style.asyncTextures) generated else immediate
-    val immediateNebula=remember(low,style.asyncTextures) {if(style.asyncTextures) null else nebulaTexture(if(low) 192 else 384)}
-    val generatedNebula by produceState(immediateNebula,low,style.asyncTextures) {
-        if(style.asyncTextures) value=withContext(Dispatchers.Default) {nebulaTexture(if(low) 128 else 192)}
+    val nebulaEdge=style.nebulaTextureEdge ?: if(low) 192 else 384
+    val immediateNebula=remember(nebulaEdge,style.asyncTextures) {if(style.asyncTextures) null else nebulaTexture(nebulaEdge)}
+    val generatedNebula by produceState(immediateNebula,nebulaEdge,style.asyncTextures) {
+        if(style.asyncTextures) value=withContext(Dispatchers.Default) {nebulaTexture(nebulaEdge)}
     }
     val nebula=if(style.asyncTextures) generatedNebula else immediateNebula
     LaunchedEffect(galaxies,nebula) {if(galaxies.size==styles.size&&nebula!=null) onTexturesReady?.invoke()}
@@ -192,9 +198,9 @@ internal fun CosmicBackground(
     var time by remember { mutableFloatStateOf(0f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     // Reading these frame values only inside Canvas invalidates drawing, not the review UI.
-    LaunchedEffect(active, reduced) {
+    LaunchedEffect(active, reduced, renderingEnabled) {
         if (reduced) { shift = Offset.Zero; return@LaunchedEffect }
-        if (!active) return@LaunchedEffect
+        if (!active || !renderingEnabled) return@LaunchedEffect
         var previous = withFrameNanos { it }
         while (true) withInfiniteAnimationFrameNanos { now ->
             val dt = ((now-previous)/1_000_000_000f).coerceIn(0f, .05f)
@@ -204,6 +210,7 @@ internal fun CosmicBackground(
         }
     }
     Canvas(modifier.clipToBounds()) {
+        if(!renderingEnabled) return@Canvas
         val t = if (reduced) 0f else time
         val entrance=entranceSeconds?.invoke()
         fun reveal(value:Float):Float {val p=value.coerceIn(0f,1f);return p*p*(3-2*p)}
@@ -216,7 +223,8 @@ internal fun CosmicBackground(
             drawRect(Brush.linearGradient(listOf(Color(0xFF08091E),Color(0xFF0B0D23),Color(0xFF071626)),Offset.Zero,Offset(size.width,size.height)),alpha=universeAlpha*.8f)
             fun atmosphere(x:Float,y:Float,radius:Float,color:Color,opacity:Float) {
                 val center=Offset(size.width*x,size.height*y)+movement*.2f
-                drawCircle(Brush.radialGradient(listOf(color.copy(alpha=opacity*universeAlpha),Color.Transparent),center,size.width*radius),size.width*radius,center)
+                val breath=if(reduced) 1f else .92f+.08f*sin(t*.65f+x*3f)
+                drawCircle(Brush.radialGradient(listOf(color.copy(alpha=opacity*universeAlpha*breath),Color.Transparent),center,size.width*radius),size.width*radius,center)
             }
             atmosphere(.85f,.22f,.62f,Color(0xFF59359B),.14f)
             atmosphere(.12f,.70f,.58f,Color(0xFF2E4585),.13f)

@@ -31,19 +31,20 @@ private data class CosmicMatter(val angle:Float,val radius:Float,val size:Float,
 @Composable
 internal fun CosmicSplashScene(
     elapsedSeconds:()->Float,exitProgress:()->Float={0f},modifier:Modifier=Modifier,
-    reducedMotion:Boolean=false,lightweight:Boolean?=null,entranceOpacity:()->Float={1f},
+    reducedMotion:Boolean=false,lightweight:Boolean?=null,entranceOpacity:()->Float={1f},onVisualReady:()->Unit={},
 ) {
     val context=LocalContext.current
     val low=lightweight ?: remember(context) {(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice}
     val interaction=remember {CosmicInteraction()}
+    val ambientTime=rememberCosmicAnimationTime()
     var texturesReady by remember {mutableStateOf(false)}
     val style=remember(low) {CosmicEnvironmentStyle(
         // All four galaxies reuse one cached stellar texture; only transforms animate at runtime.
-        mainGalaxy=GalaxyStyle(.88f,.20f,.585f,.43f,-35.523f,.68755f,.72f,SplashVisualConfiguration.CachedGalaxyParticles),
+        mainGalaxy=GalaxyStyle(.88f,.20f,.585f,.43f,-35.523f,3.4f,.72f,SplashVisualConfiguration.CachedGalaxyParticles),
         distantGalaxies=listOf(GalaxyStyle(.12f,.68f,.24f,.50f,26.929f,-.51566f,.47f,26000),GalaxyStyle(.22f,.095f,.07f,.42f,-25.783f,.40107f,.34f,26000),GalaxyStyle(.90f,.76f,.09f,.26f,-34.377f,-.28648f,.27f,26000)),
-        starCount=if(low) 220 else SplashVisualConfiguration.BackgroundStars,maxComets=0,parallaxX=10f,parallaxY=9f,
+        starCount=if(low) 220 else SplashVisualConfiguration.BackgroundStars,maxComets=2,cometIntervalSeconds=.7f..1.6f,parallaxX=10f,parallaxY=9f,
         galaxyDepths=listOf(1.2f,.7f,.4f,.45f),galaxyDriftDp=2f,asyncTextures=true,
-        sharedGalaxyTexture=true,textureEdge=SplashVisualConfiguration.TextureEdge,
+        sharedGalaxyTexture=true,textureEdge=SplashVisualConfiguration.TextureEdge,nebulaTextureEdge=if(low) 128 else 192,
     )}
     val particles=remember(low) {
         val random=Random(7301)
@@ -54,7 +55,7 @@ internal fun CosmicSplashScene(
         .graphicsLayer {alpha=(1f-exitProgress())*entranceOpacity()}
         .then(if(reducedMotion) Modifier else Modifier.cosmicParallax(interaction))) {
         val reference={if(reducedMotion) 4.5f else elapsedSeconds()}
-        CosmicBackground(Modifier.fillMaxSize(),style=style,interaction=interaction,entranceSeconds=reference,reduceMotion=reducedMotion,onTexturesReady={texturesReady=true})
+        CosmicBackground(Modifier.fillMaxSize(),style=style,interaction=interaction,entranceSeconds=reference,reduceMotion=reducedMotion,onTexturesReady={texturesReady=true;onVisualReady()})
         // Logo geometry is independent of parallax. Its layout remains fixed throughout the reveal.
         val emblemSize=minOf(SplashVisualConfiguration.EmblemSize.dp,maxWidth*.42f,maxHeight*.25f)
         val wordStyle=MaterialTheme.typography.displayLarge.copy(fontSize=59.sp,lineHeight=72.sp,fontWeight=FontWeight(550),letterSpacing=(-3.5).sp,color=Color(0xFFF4F0EB))
@@ -89,7 +90,7 @@ internal fun CosmicSplashScene(
                 }
             }
         }
-        AnimatedPlanetaryEmblem(reference,exitProgress,Modifier.align(Alignment.TopCenter).padding(top=emblemTop).size(emblemSize),reducedMotion)
+        AnimatedPlanetaryEmblem(reference,exitProgress,Modifier.align(Alignment.TopCenter).padding(top=emblemTop).size(emblemSize),reducedMotion,ambientSeconds={ambientTime.value})
         Column(Modifier.align(Alignment.TopCenter).padding(top=wordTop),horizontalAlignment=Alignment.CenterHorizontally) {
             AnimatedWordmark(reference,exitProgress,layout,wordStyle,reducedMotion,low)
             Text("MAKE SPACE FOR FOCUS",Modifier.padding(top=22.dp).fillMaxWidth().padding(horizontal=20.dp).graphicsLayer {
