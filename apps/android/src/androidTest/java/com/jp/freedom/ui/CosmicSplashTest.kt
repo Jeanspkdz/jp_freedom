@@ -72,6 +72,44 @@ class CosmicSplashTest {
         compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
     }
 
+    @Test fun nativeSurfaceMustBeRemovedBeforeTheMasterClockStarts() {
+        compose.mainClock.autoAdvance=false
+        var nativeRemoved by mutableStateOf(false)
+        compose.setContent {FocusTheme {
+            CosmicSplashHost(true,true,reducedMotion=false,canAnimate=nativeRemoved) {Text("Home destination")}
+        }}
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(0f,compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds],.001f)
+        compose.runOnIdle {nativeRemoved=true}
+        compose.waitUntil(30000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds]>0f
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onNodeWithText("Home destination").assertIsDisplayed()
+    }
+
+    @Test fun completedEntranceWaitsForInitializationWithoutReplaying() {
+        compose.mainClock.autoAdvance=false
+        var ready by mutableStateOf(false)
+        compose.setContent {FocusTheme {CosmicSplashHost(ready,true,reducedMotion=false) {Text("Restored session")}}}
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitUntil(30000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds]>0f
+        }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
+        assertEquals(4.5f,compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds],.001f)
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(4.5f,compose.onNodeWithContentDescription("Tally is opening").fetchSemanticsNode().config[SplashReferenceSeconds],.001f)
+        compose.runOnIdle {ready=true}
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Restored session").assertIsDisplayed()
+    }
+
     @Test fun reducedMotionStillNavigatesAsSoonAsInitializationCompletes() {
         var ready by mutableStateOf(false)
         compose.setContent {FocusTheme {CosmicSplashHost(ready,true,reducedMotion=true) {Text("Home destination")}}}
