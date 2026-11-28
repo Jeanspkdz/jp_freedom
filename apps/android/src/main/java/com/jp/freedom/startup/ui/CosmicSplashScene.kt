@@ -44,7 +44,9 @@ internal fun CosmicSplashScene(
         distantGalaxies=listOf(GalaxyStyle(.12f,.68f,.24f,.50f,26.929f,-.51566f,.47f,26000),GalaxyStyle(.22f,.095f,.07f,.42f,-25.783f,.40107f,.34f,26000),GalaxyStyle(.90f,.76f,.09f,.26f,-34.377f,-.28648f,.27f,26000)),
         starCount=if(low) 220 else SplashVisualConfiguration.BackgroundStars,maxComets=2,cometIntervalSeconds=.7f..1.6f,parallaxX=10f,parallaxY=9f,
         galaxyDepths=listOf(1.2f,.7f,.4f,.45f),galaxyDriftDp=2f,asyncTextures=true,
-        sharedGalaxyTexture=true,textureEdge=SplashVisualConfiguration.TextureEdge,nebulaTextureEdge=if(low) 128 else 192,
+        sharedGalaxyTexture=true,textureEdge=SplashVisualConfiguration.TextureEdge,nebulaTextureEdge=192,
+        galaxyTextureResources=listOf(com.jp.freedom.R.drawable.cosmic_galaxy_760_26000_42),
+        nebulaTextureResource=com.jp.freedom.R.drawable.cosmic_nebula_192,
     )}
     val particles=remember(low) {
         val random=Random(7301)

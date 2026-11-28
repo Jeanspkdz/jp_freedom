@@ -10,7 +10,7 @@ internal data class GalaxyStyle(val x:Float,val y:Float,val radius:Float,val inc
 private val lavender=Color(0xFFB39DDB)
 
 /** Seeded geometry is cached; each galaxy is transformed as one drawing layer. */
-internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolean=false,private val textureEdge:Int=if(calm) 512 else 840) {
+internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolean=false,private val textureEdge:Int=if(calm) 512 else 840,textureOverride:ImageBitmap?=null) {
     private fun noise(x:Double,y:Double):Double {
         fun hash(a:Int,b:Int):Double { val n=sin(a*127.1+b*311.7+seedValue)*43758.5453; return n-floor(n) }
         val ix=floor(x).toInt(); val iy=floor(y).toInt()
@@ -18,7 +18,7 @@ internal class GalaxyRenderer(style:GalaxyStyle,seed:Int,private val calm:Boolea
         return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v
     }
     private val seedValue=seed.toDouble()
-    private val texture=if (!calm) OrganicGalaxyTexture.generate(textureEdge, style.density, seed) else run {
+    private val texture=textureOverride ?: if (!calm) OrganicGalaxyTexture.generate(textureEdge, style.density, seed) else run {
         val edge=textureEdge; val center=edge/2f; val extent=center-15f
         val bitmap=android.graphics.Bitmap.createBitmap(edge,edge,android.graphics.Bitmap.Config.ARGB_8888)
         val pixels=IntArray(edge*edge)

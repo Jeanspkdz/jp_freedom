@@ -57,6 +57,9 @@ internal fun CosmicDashboard(
         parallaxX = 9f,
         parallaxY = 8f,
         asyncTextures = true,
+        galaxyTextureResources = listOf(com.jp.freedom.R.drawable.cosmic_galaxy_840_19000_42,
+            com.jp.freedom.R.drawable.cosmic_galaxy_256_700_43,com.jp.freedom.R.drawable.cosmic_galaxy_256_500_44),
+        nebulaTextureResource = com.jp.freedom.R.drawable.cosmic_nebula_384,
     ) }
     Box(Modifier.fillMaxSize().background(DashboardNight).cosmicParallax(interaction)) {
         CosmicBackground(Modifier.fillMaxSize(), summary = .18f, style = environment, interaction = interaction)
