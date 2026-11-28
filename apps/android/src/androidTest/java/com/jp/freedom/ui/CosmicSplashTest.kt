@@ -38,12 +38,12 @@ class CosmicSplashTest {
         assertTrue("The lower planetary outline must remain visible after its tracing completes",light(71f,105f)-light(71f,111f)>.2f)
     }
 
-    @Test fun readinessRevealsDestinationWithoutWaitingForTheCinematicTimeline() {
+    @Test fun readinessDoesNotInterruptTheLaunchSequence() {
         compose.mainClock.autoAdvance=false
         var ready by mutableStateOf(false)
         var initialized=false
         compose.setContent {FocusTheme {
-            CosmicSplashHost(ready,true,SplashTimeline.Cinematic,reducedMotion=false) {
+            CosmicSplashHost(ready,true,SplashTimeline.Production,reducedMotion=false) {
                 SideEffect {initialized=true}
                 Text("Recovered active session")
             }
@@ -53,6 +53,9 @@ class CosmicSplashTest {
         compose.onNodeWithText("Recovered active session").assertDoesNotExist()
         compose.runOnIdle {ready=true}
         compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Tally is opening").assertIsDisplayed()
+        compose.onNodeWithText("Recovered active session").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(2300)
         compose.onNodeWithText("Recovered active session").assertIsDisplayed()
         compose.onNodeWithContentDescription("Tally is opening").assertDoesNotExist()
         assertTrue(compose.mainClock.currentTime<4500)
