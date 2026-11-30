@@ -23,6 +23,16 @@
     "stopped": 7,
     "fast": 81
   },
+  "readingGaze": {
+    "izquierdo": [
+      1.5883831353690994,
+      6.109025454554825
+    ],
+    "derecho": [
+      -5.788065139832554,
+      5.551012262305676
+    ]
+  },
   "speedSliderChecked": true,
   "pauseChecked": true,
   "mobileNoOverflow": true,
@@ -31,15 +41,15 @@
   "performance": {
     "renderMs": {
       "samples": 463,
-      "mean": 1.3628509721797177,
-      "p95": 1.899999976158142,
-      "max": 2.5999999940395355
+      "mean": 1.8211663064122456,
+      "p95": 2.5999999940395355,
+      "max": 5
     },
     "frameIntervalMs": {
       "samples": 462,
-      "mean": 6.942207792207791,
-      "p95": 7.100000000002183,
-      "max": 8.19999999999709
+      "mean": 6.942207792207799,
+      "p95": 7.099999999998545,
+      "max": 7.400000000001455
     },
     "drawCalls": 26,
     "activeParticles": 5,
@@ -240,7 +250,7 @@
   },
   "video": {
     "mime": "video/mp4",
-    "bytes": 738808,
+    "bytes": 739247,
     "fps": 60,
     "frames": 588,
     "duration": 9.8,

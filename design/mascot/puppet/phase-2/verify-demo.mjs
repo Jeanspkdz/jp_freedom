@@ -50,6 +50,14 @@ try{
   assert.equal(slider.state,'CORRIENDO');assert.equal(slider.label,'1.7×');
   const pausedTime=await evaluate('TallyPuppet.pause();TallyPuppet.metrics().time');await new Promise(r=>setTimeout(r,120));assert.equal(await evaluate('TallyPuppet.metrics().time'),pausedTime);
   const poseA=frames[0].metrics.pose,poseB=frames[5].metrics.pose;
+  const readingPose=frames[6].metrics.pose,readingGaze={};
+  for(const [side,feminine,pivot]of [['izquierdo','izquierda',[372,153]],['derecho','derecha',[453,129]]]){
+    const at=(m)=>[m[0]*pivot[0]+m[2]*pivot[1]+m[4],m[1]*pivot[0]+m[3]*pivot[1]+m[5]];
+    const eye=at(readingPose[`ojo_${side}_abierto`]),iris=at(readingPose[`pupila_${feminine}`]);
+    const offset=[iris[0]-eye[0],iris[1]-eye[1]];readingGaze[side]=offset;
+    assert.ok(offset[1]>4,'En estudio los iris deben dirigirse hacia las páginas inferiores');
+    assert.ok(side==='izquierdo'?offset[0]>0:offset[0]<0,'Cada ojo debe converger hacia el libro');
+  }
   for(const name of ['cuerpo','cabeza','bracito','bracito_trasero','estrella','estela_01_base','estela_08_punta','mechon_superior','pupila_izquierda'])assert.notDeepEqual(poseA[name],poseB[name],`Pieza inmóvil: ${name}`);
   await evaluate('TallyPuppet.useSequence();TallyPuppet.setSpeed(1);TallyPuppet.seek(9.25);');
   await cdp('Page.enable');const desktop=await cdp('Page.captureScreenshot',{format:'png'});await writeFile(join(out,'vista-escritorio.png'),Buffer.from(desktop.data,'base64'));
@@ -104,7 +112,7 @@ try{
   assert.deepEqual(browserErrors,[],'Chrome no debe registrar errores de ejecución');assert.equal(perf.gpuError,0,'La malla no debe generar errores WebGL');
   assert.ok(perf.renderMs.p95<16.67,`El render p95 supera el presupuesto: ${perf.renderMs.p95}`);
   const report={phase:2,status:'passed',browser:await cdp('Browser.getVersion'),standaloneFile:true,states:frames.map(f=>f.metrics.state),independentPoseChanges:true,
-    speedEmission:{stopped:speedMetrics[0].emittedParticles,fast:speedMetrics[1].emittedParticles},speedSliderChecked:true,pauseChecked:true,mobileNoOverflow:true,intermediateNoOverflow:true,reducedMotionChecked:true,
+    speedEmission:{stopped:speedMetrics[0].emittedParticles,fast:speedMetrics[1].emittedParticles},readingGaze,speedSliderChecked:true,pauseChecked:true,mobileNoOverflow:true,intermediateNoOverflow:true,reducedMotionChecked:true,
     performance:perf,video:recording?{mime:recording.mime,bytes:recording.bytes,fps:60,frames:frameCount,...videoMetadata}:null,browserErrors};
   await writeFile(join(out,'verification.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({status:report.status,renderMs:perf.renderMs,frameIntervalMs:perf.frameIntervalMs,states:report.states,video:report.video},null,2));
