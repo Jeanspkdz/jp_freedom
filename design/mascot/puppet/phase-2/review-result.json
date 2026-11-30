@@ -16,6 +16,13 @@
   "evidence": "Recapturas de los mismos seis estados, escritorio, móvil y fondo claro tras las correcciones",
   "limitations": "El revisor no reprodujo el MP4. El archivo se verificó por separado mediante decodificación completa y capturas de sus seis estados. La aprobación de fase 2 por el usuario sigue pendiente.",
   "androidIntegrationChanged": false,
+  "bookGripReview": {
+    "disposition": "ship",
+    "scope": "right_hand_correction_from_user_screenshot",
+    "evidence": "estado-7.png, fondo claro y vista móvil comparados con la zona señalada por el usuario",
+    "result": "Desaparece la forma blanca recortada; mano completa y suave, coherente con la izquierda y apoyada en el borde del libro",
+    "limitations": "Aprobación visual limitada a la mano de la muestra de fase 2"
+  },
   "readingGazeReview": {
     "disposition": "ship",
     "scope": "reading_gaze_correction_after_user_feedback",

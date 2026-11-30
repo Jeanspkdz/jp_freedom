@@ -194,7 +194,7 @@
     pose.set('bracito_raiz',pose.get('bracito'));
     pose.set('bracito_trasero',transform(body,[483,149],backArm.x));
     pose.set('libro',transform(body,[407,245],Math.sin(t*2.1+.5)*.014*a,1,1,0,Math.sin(t*2.8+.4)*.7*a));
-    pose.set('mano_estudio_derecha',transform(head,[483,149],-.6+backArm.x*.12,.8,.8,-15,74+Math.sin(t*2.8+.4)*.7*a));
+    pose.set('mano_estudio_derecha',transform(head,[312,216],.55+backArm.x*.12,.60,.72,174,8+Math.sin(t*2.8+.4)*.7*a));
     const pulse=1+(Math.sin(t*4.3)*.028+surprise*.09)*a;
     pose.set('estrella',transform(head,[393,96],star.x,pulse,pulse));
     for (const side of ['izquierdo','derecho']) {
@@ -425,7 +425,13 @@
     // La raíz pertenece al brazo: se prolonga su pintura lavanda por detrás
     // de la cabeza, sin añadir una cuña de piel sobre el contorno de la cara.
     const originalRear=assets.get('bracito_trasero');
-    assets.set('mano_estudio_derecha',originalRear);
+    // La mano que sujeta la tapa necesita una silueta completa. El brazo
+    // trasero incluye una raíz oculta rectangular, que no debe quedar al frente.
+    // Se refleja la aleta delantera original, conservando su pintura y borde suave.
+    const frontHand=assets.get('bracito'),readingHand=document.createElement('canvas');
+    readingHand.width=525;readingHand.height=336;const handContext=readingHand.getContext('2d');
+    handContext.translate(624,0);handContext.scale(-1,1);handContext.drawImage(frontHand.image,frontHand.x,frontHand.y);
+    assets.set('mano_estudio_derecha',{image:readingHand,x:0,y:0});
     const rearSource=document.createElement('canvas');rearSource.width=525;rearSource.height=336;
     rearSource.getContext('2d').drawImage(originalRear.image,originalRear.x,originalRear.y);
     const rearPixels=rearSource.getContext('2d').getImageData(0,0,525,336).data;

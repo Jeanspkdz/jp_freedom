@@ -22,6 +22,7 @@ La secuencia dedica 1,4 segundos a cada estado: REPOSO, FELIZ, HABLANDO, TRISTE,
 - Anticipación y salto de alegría, sacudida breve de sorpresa y caída de cansancio. La física usa pasos fijos de 1/120 s y los cambios de emoción usan resortes amortiguados.
 - Estado ESTUDIANDO con libro independiente que sigue la flotación del cuerpo. Sus manos, mirada y hoja tienen movimientos separados. Las superficies antes ocultas por los brazos se reconstruyen con las placas de fase 1 y máscaras suaves.
 - En lectura, ambos iris se desplazan hacia abajo y convergen hacia las páginas. Se conserva la silueta de los ojos y su iris original, con una franja clara superior para que la dirección se distinga incluso en pequeño; la cabeza se inclina suavemente hacia el libro.
+- La mano derecha que sujeta el libro reutiliza la aleta delantera original reflejada, con silueta completa. Así se evita mostrar en primer plano la raíz rectangular oculta del brazo trasero.
 
 Se conservan las piezas y el PNG de la fase 1. En esta fase se ampliaron sólo los solapes que quedaban expuestos al articular: cola bajo el brazo y raíz del brazo trasero. Se añadió un libro aislado generado para combinar con el acabado pintado de Tally; su prompt y referencia se conservan en assets/libro-estudio.prompt.json. El material visible procede de los recortes aprobados; las placas de reconstrucción ocultas mantienen su procedencia en la fase 1.
 
@@ -29,7 +30,7 @@ Se conservan las piezas y el PNG de la fase 1. En esta fase se ampliaron sólo l
 
 Se cargan y recortan las texturas una vez. El render final usa Canvas 2D; una superficie WebGL auxiliar dibuja la malla de la estela en una llamada. Los filtros de luz están precalculados en PNG y las partículas usan un conjunto acotado reutilizable.
 
-La comprobación local en Chrome verificó los siete estados, botones, control de velocidad, pausa, mayor emisión al correr rápido, preferencias de movimiento reducido y ausencia de desbordamiento a 390 y 768 píxeles. El render medido en esta máquina tuvo p95 de aproximadamente 2,6 ms, por debajo de 16,67 ms. Esto mide el navegador de escritorio; aún no demuestra el rendimiento de Android, que corresponde a la fase 3.
+La comprobación local en Chrome verificó los siete estados, botones, control de velocidad, pausa, mayor emisión al correr rápido, preferencias de movimiento reducido y ausencia de desbordamiento a 390 y 768 píxeles. El render medido en esta máquina tuvo p95 de aproximadamente 1,6 ms, por debajo de 16,67 ms. Esto mide el navegador de escritorio; aún no demuestra el rendimiento de Android, que corresponde a la fase 3.
 
 `exports/verification.json` conserva las mediciones y poses. `exports/video-check.json` verifica que el MP4 real se decodifica en 588 fotogramas a 60 fps y contiene los hashes de los entregables. Se inspeccionaron las capturas sobre fondo oscuro y claro; la revisión independiente resolvió los dos defectos de uniones identificados. Su aprobación se limita a esas correcciones y no sustituye la aprobación visual del usuario.
 
