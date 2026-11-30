@@ -1,0 +1,538 @@
+{
+  "sourceSha256": "8e142c900947dfeef318f2ac534b70bd72bd5795e8e482e1b41a761e158bdbed",
+  "width": 525,
+  "height": 336,
+  "parts": {
+    "estela_01_base": {
+      "file": "estela_01_base.png",
+      "x": 298,
+      "y": 19,
+      "pivot": [
+        315,
+        164
+      ]
+    },
+    "estela_02": {
+      "file": "estela_02.png",
+      "x": 268,
+      "y": 15,
+      "pivot": [
+        284,
+        170
+      ]
+    },
+    "estela_03": {
+      "file": "estela_03.png",
+      "x": 225,
+      "y": 12,
+      "pivot": [
+        242,
+        185
+      ]
+    },
+    "estela_04": {
+      "file": "estela_04.png",
+      "x": 184,
+      "y": 16,
+      "pivot": [
+        200,
+        206
+      ]
+    },
+    "estela_05": {
+      "file": "estela_05.png",
+      "x": 142,
+      "y": 31,
+      "pivot": [
+        158,
+        235
+      ]
+    },
+    "estela_06": {
+      "file": "estela_06.png",
+      "x": 100,
+      "y": 114,
+      "pivot": [
+        116,
+        260
+      ]
+    },
+    "estela_07": {
+      "file": "estela_07.png",
+      "x": 58,
+      "y": 148,
+      "pivot": [
+        74,
+        287
+      ]
+    },
+    "estela_08_punta": {
+      "file": "estela_08_punta.png",
+      "x": 12,
+      "y": 219,
+      "pivot": [
+        32,
+        310
+      ]
+    },
+    "mechon_superior": {
+      "file": "mechon_superior.png",
+      "x": 201,
+      "y": 12,
+      "pivot": [
+        354,
+        48
+      ]
+    },
+    "mechon_medio": {
+      "file": "mechon_medio.png",
+      "x": 150,
+      "y": 35,
+      "pivot": [
+        292,
+        83
+      ]
+    },
+    "mechon_inferior": {
+      "file": "mechon_inferior.png",
+      "x": 171,
+      "y": 232,
+      "pivot": [
+        237,
+        242
+      ]
+    },
+    "cuerpo": {
+      "file": "cuerpo.png",
+      "x": 292,
+      "y": 196,
+      "pivot": [
+        385,
+        216
+      ]
+    },
+    "cabeza": {
+      "file": "cabeza.png",
+      "x": 275,
+      "y": 61,
+      "pivot": [
+        385,
+        174
+      ]
+    },
+    "bracito_trasero": {
+      "file": "bracito_trasero.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        483,
+        149
+      ]
+    },
+    "bracito": {
+      "file": "bracito.png",
+      "x": 265,
+      "y": 182,
+      "pivot": [
+        344,
+        211
+      ]
+    },
+    "estrella": {
+      "file": "estrella.png",
+      "x": 369,
+      "y": 69,
+      "pivot": [
+        393,
+        96
+      ]
+    },
+    "boca_feliz": {
+      "file": "boca_feliz.png",
+      "x": 398,
+      "y": 142,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "bracito_raiz": {
+      "file": "bracito_raiz.png",
+      "x": 356,
+      "y": 199,
+      "pivot": [
+        344,
+        211
+      ]
+    },
+    "boca_neutra": {
+      "file": "boca_neutra.png",
+      "x": 409,
+      "y": 162,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "boca_triste": {
+      "file": "boca_triste.png",
+      "x": 409,
+      "y": 166,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "boca_sorprendida": {
+      "file": "boca_sorprendida.png",
+      "x": 416,
+      "y": 161,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "boca_hablando_a": {
+      "file": "boca_hablando_a.png",
+      "x": 401,
+      "y": 151,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "boca_hablando_b": {
+      "file": "boca_hablando_b.png",
+      "x": 406,
+      "y": 158,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "boca_hablando_c": {
+      "file": "boca_hablando_c.png",
+      "x": 409,
+      "y": 161,
+      "pivot": [
+        425,
+        172
+      ]
+    },
+    "ceja_derecha": {
+      "file": "ceja_derecha.png",
+      "x": 442,
+      "y": 97,
+      "pivot": [
+        453,
+        101
+      ]
+    },
+    "ojo_izquierdo_abierto": {
+      "file": "ojo_izquierdo_abierto.png",
+      "x": 346,
+      "y": 124,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "ojo_derecho_abierto": {
+      "file": "ojo_derecho_abierto.png",
+      "x": 435,
+      "y": 104,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "pupila_izquierda": {
+      "file": "pupila_izquierda.png",
+      "x": 357,
+      "y": 132,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "pupila_derecha": {
+      "file": "pupila_derecha.png",
+      "x": 444,
+      "y": 118,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "brillo_ojo_izquierdo": {
+      "file": "brillo_ojo_izquierdo.png",
+      "x": 370,
+      "y": 132,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "brillo_ojo_derecho": {
+      "file": "brillo_ojo_derecho.png",
+      "x": 447,
+      "y": 114,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "ojo_izquierdo_cerrado": {
+      "file": "ojo_izquierdo_cerrado.png",
+      "x": 352,
+      "y": 149,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "ojo_derecho_cerrado": {
+      "file": "ojo_derecho_cerrado.png",
+      "x": 440,
+      "y": 122,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "ojo_izquierdo_feliz": {
+      "file": "ojo_izquierdo_feliz.png",
+      "x": 352,
+      "y": 143,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "ojo_derecho_feliz": {
+      "file": "ojo_derecho_feliz.png",
+      "x": 440,
+      "y": 117,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "parpado_izquierdo_cansado": {
+      "file": "parpado_izquierdo_cansado.png",
+      "x": 351,
+      "y": 142,
+      "pivot": [
+        372,
+        153
+      ]
+    },
+    "parpado_derecho_cansado": {
+      "file": "parpado_derecho_cansado.png",
+      "x": 439,
+      "y": 114,
+      "pivot": [
+        453,
+        129
+      ]
+    },
+    "mejilla_izquierda": {
+      "file": "mejilla_izquierda.png",
+      "x": 344,
+      "y": 175,
+      "pivot": [
+        366,
+        185
+      ]
+    },
+    "mejilla_derecha": {
+      "file": "mejilla_derecha.png",
+      "x": 452,
+      "y": 137,
+      "pivot": [
+        466,
+        153
+      ]
+    },
+    "ceja_izquierda": {
+      "file": "ceja_izquierda.png",
+      "x": 347,
+      "y": 108,
+      "pivot": [
+        354,
+        114
+      ]
+    },
+    "glow_cuerpo": {
+      "file": "glow_cuerpo.png",
+      "x": 265,
+      "y": 51,
+      "pivot": [
+        385,
+        168
+      ]
+    },
+    "glow_estela": {
+      "file": "glow_estela.png",
+      "x": 9,
+      "y": 7,
+      "pivot": [
+        315,
+        164
+      ]
+    },
+    "brillo_estrella": {
+      "file": "brillo_estrella.png",
+      "x": 362,
+      "y": 62,
+      "pivot": [
+        393,
+        96
+      ]
+    },
+    "chispa_morada_1": {
+      "file": "chispa_morada_1.png",
+      "x": 256,
+      "y": 162,
+      "pivot": [
+        262,
+        168
+      ]
+    },
+    "chispa_morada_2": {
+      "file": "chispa_morada_2.png",
+      "x": 253,
+      "y": 159,
+      "pivot": [
+        262,
+        168
+      ]
+    },
+    "chispa_morada_3": {
+      "file": "chispa_morada_3.png",
+      "x": 251,
+      "y": 157,
+      "pivot": [
+        262,
+        168
+      ]
+    },
+    "respaldo_cuerpo": {
+      "file": "respaldo_cuerpo.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "respaldo_estudio": {
+      "file": "respaldo_estudio.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "cuerpo_estudio": {
+      "file": "cuerpo_estudio.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "cabeza_estudio": {
+      "file": "cabeza_estudio.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "mano_estudio_derecha": {
+      "file": "mano_estudio_derecha.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "estela_malla": {
+      "file": "estela_malla.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "libro_textura": {
+      "file": "libro_textura.png",
+      "x": 0,
+      "y": 0,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    "lectura_izquierdo_iris": {
+      "file": "lectura_izquierdo_iris.png",
+      "x": 346,
+      "y": 124,
+      "pivot": [
+        26,
+        29
+      ]
+    },
+    "lectura_izquierdo_sclera": {
+      "file": "lectura_izquierdo_sclera.png",
+      "x": 346,
+      "y": 124,
+      "pivot": [
+        26,
+        29
+      ]
+    },
+    "lectura_izquierdo_mask": {
+      "file": "lectura_izquierdo_mask.png",
+      "x": 346,
+      "y": 124,
+      "pivot": [
+        26,
+        29
+      ]
+    },
+    "lectura_derecho_iris": {
+      "file": "lectura_derecho_iris.png",
+      "x": 435,
+      "y": 104,
+      "pivot": [
+        18,
+        25
+      ]
+    },
+    "lectura_derecho_sclera": {
+      "file": "lectura_derecho_sclera.png",
+      "x": 435,
+      "y": 104,
+      "pivot": [
+        18,
+        25
+      ]
+    },
+    "lectura_derecho_mask": {
+      "file": "lectura_derecho_mask.png",
+      "x": 435,
+      "y": 104,
+      "pivot": [
+        18,
+        25
+      ]
+    }
+  }
+}

@@ -70,6 +70,9 @@ class MascotPlacementTest {
                 "offer" -> "Review saved"
                 else -> "Take a break"
             }
+            // La ruta de seguimiento usa una transición: esperar su contenido
+            // evita consultar el árbol durante la sustitución de la composición.
+            compose.waitUntil(10_000) { runCatching { compose.onAllNodesWithText(heading).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
             compose.onNodeWithText(heading).assertIsDisplayed()
             compose.onAllNodesWithTag("tally-mascot").assertCountEquals(1)
             compose.onNodeWithTag("tally-mascot").assertIsDisplayed()
