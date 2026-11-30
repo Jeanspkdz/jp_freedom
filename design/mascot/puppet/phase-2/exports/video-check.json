@@ -13,24 +13,24 @@
   },
   "files": {
     "puppet.js": {
-      "bytes": 34967,
-      "sha256": "62ad96ad740f9974b5d7ed6f8d6ada9176b57a0791d32c2d1b76033dd04975e5"
+      "bytes": 35531,
+      "sha256": "cee862664454ce92a459abd6c760ebd2c6abc08ef062795b7e9a6bdfad5c0e2f"
     },
     "template.html": {
       "bytes": 4464,
       "sha256": "8e4a24bcaf0cbb6578974886bb965b9b63498c3623424ac551e0efac834a11dd"
     },
     "tally-motion.html": {
-      "bytes": 5891767,
-      "sha256": "740b57c2c750de0e2aae747152d859c613dc71e70ff5b2a7c3dab60be4be99cc"
+      "bytes": 5892331,
+      "sha256": "8e142c900947dfeef318f2ac534b70bd72bd5795e8e482e1b41a761e158bdbed"
     },
     "exports/tally-movimiento.mp4": {
-      "bytes": 739247,
-      "sha256": "c9e01030c8aa6872f27966941422d82ea2c8abfae30ca6f4101c6585b0b9c9ea"
+      "bytes": 740031,
+      "sha256": "bd3d2271757656823181ea6d0fdd8d84d1c45fdc120b8530f46289215a0d8dd5"
     },
     "exports/tally-estudiando.mp4": {
-      "bytes": 391681,
-      "sha256": "cfcb2987e56629b9335ddcf2263826c76ebc8423caf989b82ed43b5dfefcb757"
+      "bytes": 393065,
+      "sha256": "971e3f8c74aeb5afcf8a57875fd91cad764755e6b3c45075d7c93024ebd6b4d4"
     }
   }
 }
