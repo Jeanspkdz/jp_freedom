@@ -13,6 +13,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudyTimerControllerTest {
+    @Test fun everyPhoneProtectionIsRequiredBeforeTheTimerCanStart() {
+        for (flags in 0..15) {
+            val protections = com.jp.freedom.focus.PhoneProtections(
+                appBlocking = flags and 1 != 0,
+                websiteProtection = flags and 2 != 0,
+                timerReliability = flags and 4 != 0,
+                notifications = flags and 8 != 0,
+            )
+            val store = MemorySessionStore()
+            val timer = StudyTimerController(store, canStartSession = { protections.ready })
+            val started = timer.start(Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS)
+            assertEquals("Protection combination $flags", flags == 15, started != null)
+            assertEquals(flags == 15, store.activeStudySession() != null)
+            assertEquals(4 - Integer.bitCount(flags), protections.missing.size)
+        }
+    }
+
+    @Test fun missingPhoneProtectionPreventsSessionCreationAcrossEveryStartEntryPoint() {
+        val store = MemorySessionStore()
+        var protectionsReady = false
+        val timer = StudyTimerController(store, canStartSession = { protectionsReady })
+
+        assertNull(timer.start(Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS))
+        assertNull(timer.start(Duration.ofMinutes(30), AccessProfile.ESSENTIALS_ONLY))
+        assertNull(timer.start(Duration.ofMinutes(30), null as SavedAccessProfile?))
+        assertNull(store.activeStudySession())
+
+        protectionsReady = true
+        assertNotNull(timer.start(Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS))
+    }
+
+    @Test fun protectionsAreCheckedAgainForEveryStartAttempt() {
+        val store = MemorySessionStore()
+        var protectionsReady = true
+        val timer = StudyTimerController(store, canStartSession = { protectionsReady })
+        protectionsReady = false
+        assertNull(timer.start(Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS))
+        assertNull(store.activeStudySession())
+    }
+
     @Test fun selectedTaskAndFocusAreaStayAttachedToSessionAndEarlyStopCountsActualTime() {
         val store = MemorySessionStore()
         val started = controller(store, "2026-11-10T12:00:00Z").start(

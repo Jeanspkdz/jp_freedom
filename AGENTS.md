@@ -11,7 +11,12 @@
 
 ## Git Naming
 
-- Write commit messages using Conventional Commits: `<type>(<scope>): <short description>` or `<type>: <short description>` when no existing scope fits. Use a standard type such as `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`.
+- Write every commit message following the Conventional Commits format, always in English, even if the code, comments or conversation are in Spanish.
+- Use the structure `<type>(<scope>): <short description>`, or `<type>: <short description>` when no existing scope fits.
+- The type must be one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
+- Use only scopes that are already defined in the project, and never invent new ones. If the change does not clearly fit any existing scope, omit the scope entirely instead of forcing a close-but-wrong one, and if a change touches several scopes, either omit the scope or split it into separate commits.
+- Write the description in the imperative mood (for example "add", not "added" or "adds"), starting with a lowercase letter, with no trailing period and a maximum of about 72 characters.
+- Add a body only when the "why" is not obvious, separated from the description by a blank line, and use a `BREAKING CHANGE:` footer for breaking changes.
 - Name branches with a semantic prefix and a short kebab-case description, such as `feat/app-selection`, `fix/session-lock`, or `docs/commit-conventions`. Branch names must never start with `codex` (including `codex/`).
 
 ## Architecture

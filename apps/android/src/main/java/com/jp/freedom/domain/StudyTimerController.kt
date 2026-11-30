@@ -20,6 +20,7 @@ enum class StudyTimerDestination { PLANNER, TIMER, REVIEW, BREAK }
 class StudyTimerController(
     private val store: StudySessionStore,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val canStartSession: () -> Boolean = { true },
 ) {
     fun destination(openReviewRequest: Boolean = false): StudyTimerDestination {
         val pending = store.pendingStudyReview()
@@ -40,7 +41,7 @@ class StudyTimerController(
         store.activeStudySession()?.profileId != profileId
 
     fun start(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String? = null, task: Task? = null): StudyTimerSession? {
-        if (!canStartAnother()) return null
+        if (!canStartSession() || !canStartAnother()) return null
         return StudyTimerSession.start("", duration, allowedAppsList, Instant.now(clock))
             .copy(taskId = task?.id, taskName = task?.title.orEmpty(), focusAreaId = focusAreaId)
             .takeIf(store::startStudySession)
@@ -50,7 +51,7 @@ class StudyTimerController(
         start(duration, AllowedAppsList.fromLegacyAccessProfile(profile.name), focusAreaId)
 
     fun start(duration: Duration, profile: SavedAccessProfile?, focusAreaId: String? = null): StudyTimerSession? {
-        if (!canStartAnother()) return null
+        if (!canStartSession() || !canStartAnother()) return null
         val session = StudyTimerSession.start("", duration, AllowedAppsList.ESSENTIALS, Instant.now(clock))
             .copy(
                 profileId = profile?.id,

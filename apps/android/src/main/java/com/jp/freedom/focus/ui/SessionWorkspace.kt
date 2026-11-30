@@ -56,7 +56,6 @@ internal fun SessionWorkspace(
     var selectedTaskId by rememberSaveable {mutableStateOf<String?>(null)}
     var areaId by rememberSaveable {mutableStateOf<String?>(null)}
     var collectionId by rememberSaveable(selectedAllowedAppsList.id) {mutableStateOf(selectedAllowedAppsList.id)}
-    var submitted by remember {mutableStateOf(false)}
     var taskTitle by rememberSaveable {mutableStateOf("")}
     var taskDescription by rememberSaveable {mutableStateOf("")}
     var savingTask by remember {mutableStateOf(false)}
@@ -68,7 +67,7 @@ internal fun SessionWorkspace(
     val collections=(listOf(AllowedAppsList.ESSENTIALS)+allowedAppsLists+selectedAllowedAppsList).distinctBy {it.id}
     val collection=collections.firstOrNull {it.id==collectionId} ?: selectedAllowedAppsList
     val scope=rememberCoroutineScope()
-    val busy=submitted||startInProgress
+    val busy=startInProgress
     val reduced=rememberReducedMotion()
     val interaction=remember {CosmicInteraction()}
     val style=remember {CosmicEnvironmentStyle(
@@ -79,8 +78,7 @@ internal fun SessionWorkspace(
     var tick by remember {mutableIntStateOf(0)}
     LaunchedEffect(session?.id,session?.state) {while(session?.state==StudySessionState.ACTIVE) {delay(1000);tick++}}
     val now=remember(tick,session?.id) {clock()}
-    LaunchedEffect(session?.id,pendingReview?.id) {if(session!=null||pendingReview!=null) {panel=SessionPanel.NONE;submitted=false}}
-    LaunchedEffect(notificationPermissionDenied,startError) {if(notificationPermissionDenied||startError!=null) submitted=false}
+    LaunchedEffect(session?.id,pendingReview?.id) {if(session!=null||pendingReview!=null) panel=SessionPanel.NONE}
     CosmicTheme {
         Box(Modifier.fillMaxSize().background(CosmicNight).cosmicParallax(interaction)) {
             CosmicBackground(Modifier.fillMaxSize(),style=style,interaction=interaction)
@@ -169,7 +167,7 @@ internal fun SessionWorkspace(
                 }
                 SessionPanel.CONFIRM->SessionSheet("PROTECT YOUR ATTENTION","Ready for liftoff?","For the next ${sessionDurationLabel(minutes)}, make space for what truly matters.",{panel=SessionPanel.NONE},dismissible=!busy,actions={
                     CosmicPrimaryButton(if(busy) "Starting…" else "Confirm & start",!busy,shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
-                        if(!submitted&&!startInProgress) {submitted=true;onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)}
+                        if(!startInProgress) onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)
                     }
                     SessionCancel("Not yet",!busy) {panel=SessionPanel.NONE}
                 }) {
@@ -180,7 +178,7 @@ internal fun SessionWorkspace(
                     }
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(CosmicGold.copy(alpha=.06f),RoundedCornerShape(8.dp))) {
                         Box(Modifier.width(1.dp).fillMaxHeight().background(CosmicGold.copy(alpha=.65f)))
-                        Text(if(accessibilityEnabled) "Apps outside your allowed collection will be blocked during the session. This collection stays fixed until the session ends." else "App blocking is unavailable without accessibility permission. You can start a timer, but other apps will remain accessible.",Modifier.padding(12.dp),color=CosmicSecondary,fontSize=12.sp,lineHeight=18.sp)
+                        Text(if(accessibilityEnabled) "Apps outside your allowed collection will be blocked during the session. This collection stays fixed until the session ends." else "Enable app blocking in Settings before starting your timer. All phone protections must be enabled to start a session.",Modifier.padding(12.dp),color=CosmicSecondary,fontSize=12.sp,lineHeight=18.sp)
                     }
                     if(siteFilterEnabled) Text("Website protection is enabled through the local VPN.",color=CosmicMuted,fontSize=11.sp)
                     if(notificationPermissionDenied) Text("Notification permission is needed to start this session. Enable notifications and try again.",color=MaterialTheme.colorScheme.error,fontSize=12.sp)
