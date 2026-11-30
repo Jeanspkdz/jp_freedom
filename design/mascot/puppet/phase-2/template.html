@@ -8,20 +8,21 @@
 </style>
 </head>
 <body><main>
-<header><h1>Tally en movimiento</h1><p>Fase 2 · prueba de 9,6 segundos</p></header>
+<header><h1>Tally en movimiento</h1><p>Fase 2 · prueba de 9,8 segundos</p></header>
 <div id="stage"><canvas width="1000" height="600" aria-label="Tally, el cometa lavanda, animado con piezas independientes. Usa los botones para ver cada emoción.">Tu navegador necesita Canvas para mostrar la prueba de Tally.</canvas></div>
 <p id="loading" role="status">Preparando las piezas de Tally…</p>
 <div id="controls" hidden>
 <div class="states" role="group" aria-label="Estado de Tally">
 <button data-state="REPOSO" aria-pressed="true">Reposo</button><button data-state="FELIZ" aria-pressed="false">Feliz</button><button data-state="HABLANDO" aria-pressed="false">Hablando</button><button data-state="TRISTE" aria-pressed="false">Triste</button><button data-state="SORPRENDIDA" aria-pressed="false">Sorprendida</button><button data-state="CORRIENDO" aria-pressed="false">Corriendo</button>
+<button data-state="ESTUDIANDO" aria-pressed="false">Estudiando</button>
 </div>
 <div class="settings">
 <label class="speed" for="speed">Velocidad <input id="speed" type="range" min="0" max="2" step="0.1" value="1"><output id="speed-value" for="speed">1.0×</output></label>
 <label><input id="light" type="checkbox">Fondo claro</label><label><input id="reduced" type="checkbox">Movimiento reducido</label>
 </div>
-<div class="playback"><button id="sequence" aria-pressed="true">Repetir secuencia</button><button id="pause">Pausar</button><span id="state-name" aria-live="polite">Reposo</span><span id="time">0.0 / 9.6 s</span></div>
+<div class="playback"><button id="sequence" aria-pressed="true">Repetir secuencia</button><button id="pause">Pausar</button><span id="state-name" aria-live="polite">Reposo</span><span id="time">0.0 / 9.8 s</span></div>
 </div>
-<footer><p>Prueba los seis estados o deja correr la secuencia completa. Al mover el cursor, Tally sigue tu mirada. La velocidad controla el nado, la estela y las chispas.</p><p>Este archivo funciona sin internet: incluye todas las piezas. Es una muestra para aprobar el movimiento; todavía no está integrada en la app.</p></footer>
+<footer><p>Prueba los siete estados o deja correr la secuencia completa. Al estudiar, Tally sostiene su libro y sigue las páginas con la mirada. La velocidad controla el nado, la estela y las chispas.</p><p>Este archivo funciona sin internet: incluye todas las piezas. Es una muestra para aprobar el movimiento; todavía no está integrada en la app.</p></footer>
 </main>
 <script>/*ASSETS*/</script>
 <script>/*PUPPET*/</script>

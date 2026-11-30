@@ -10,6 +10,8 @@ for(const [name,info] of Object.entries(manifest.layers)){
 }
 const script=await readFile(join(root,'puppet.js'),'utf8');
 const hiddenTail=`data:image/png;base64,${(await readFile(join(phase1,'raw/estela_completa.png'))).toString('base64')}`;
-const html=(await readFile(join(root,'template.html'),'utf8')).replace('/*ASSETS*/',`window.TALLY_ASSETS=${JSON.stringify({manifest,images,hiddenTail})};`).replace('/*PUPPET*/',script);
+const book=`data:image/png;base64,${(await readFile(join(root,'assets/libro-estudio.png'))).toString('base64')}`;
+const hiddenSkin=`data:image/png;base64,${(await readFile(join(phase1,'raw/cuerpo.png'))).toString('base64')}`;
+const html=(await readFile(join(root,'template.html'),'utf8')).replace('/*ASSETS*/',`window.TALLY_ASSETS=${JSON.stringify({manifest,images,hiddenTail,hiddenSkin,book})};`).replace('/*PUPPET*/',script);
 await writeFile(join(root,'tally-motion.html'),html);
 console.log(`HTML autónomo: ${Object.keys(images).length} piezas, ${(Buffer.byteLength(html)/1024/1024).toFixed(2)} MiB`);

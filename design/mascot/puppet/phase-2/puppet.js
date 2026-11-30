@@ -3,12 +3,12 @@
   'use strict';
   const C = Object.freeze({
     WIDTH: 1000, HEIGHT: 600, SCALE: 1.32, OFFSET_X: 143, OFFSET_Y: 64,
-    STEP: 1 / 120, DURATION: 9.6, STATE_SECONDS: 1.6, MAX_PARTICLES: 90,
+    STEP: 1 / 120, DURATION: 9.8, STATE_SECONDS: 1.4, MAX_PARTICLES: 90,
     TAIL_AMPLITUDE: .018, RUN_TAIL_AMPLITUDE: .026, HEAD_LAG: .045,
     ARM_AMPLITUDE: .075, RUN_ARM_AMPLITUDE: .10, GAZE_DISTANCE: 1.0,
   });
-  const STATES = ['REPOSO', 'FELIZ', 'HABLANDO', 'TRISTE', 'SORPRENDIDA', 'CORRIENDO'];
-  const LABELS = ['Reposo', 'Feliz', 'Hablando', 'Triste', 'Sorprendida', 'Corriendo'];
+  const STATES = ['REPOSO', 'FELIZ', 'HABLANDO', 'TRISTE', 'SORPRENDIDA', 'CORRIENDO', 'ESTUDIANDO'];
+  const LABELS = ['Reposo', 'Feliz', 'Hablando', 'Triste', 'Sorprendida', 'Corriendo', 'Estudiando'];
   const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d', { alpha: false });
   const assets = new Map(), meta = window.TALLY_ASSETS.manifest.layers;
   let tailTexture, tailMesh=[],tailSurface,gl,tailProgram,tailBuffer,tailVertices;
@@ -17,6 +17,7 @@
   let running = true, lastFrame = 0, accumulator = 0, simTime = 0, loopTime = 0;
   let current = 0, stateAge = 0, speedInput = 1, pointer = null, seed = 15291;
   let raf = 0;
+  let bookImage;
   const performanceSamples = [], intervals = [], errors = [];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -121,13 +122,14 @@
     if (automatic) {
       loopTime += dt;
       if (loopTime >= C.DURATION) loopTime -= C.DURATION;
-      const next = Math.min(5, Math.floor((loopTime + 1e-7) / C.STATE_SECONDS));
+      const next = Math.min(STATES.length-1, Math.floor((loopTime + 1e-7) / C.STATE_SECONDS));
       if (next !== current) setState(next, false);
     }
     stateAge += dt;
     emotion.forEach((s, i) => advance(s, i === current ? 1 : 0, dt));
     const happy = emotion[1].x, talk = emotion[2].x, sad = emotion[3].x;
     const surprised = emotion[4].x, run = emotion[5].x;
+    const study=emotion[6].x;
     const amount = reduced ? .16 : 1;
     const local = stateAge;
     // Anticipación comprimida, salto y asentamiento; el resorte conserva el seguimiento.
@@ -139,12 +141,12 @@
     const bob = Math.sin(simTime*2.7)*3.1 + Math.sin(simTime*1.13+.6)*1.2;
     advance(bodyY, amount*(bob + reaction + sad*9 + run*Math.sin(simTime*8.3)*2), dt);
     advance(bodyAngle, amount*(Math.sin(simTime*2.1)*.014 - velocity*.055 + sad*.025 + surprised*.018), dt);
-    advance(headAngle, amount*(Math.sin((simTime-C.HEAD_LAG)*2.8)*.010 - bodyAngle.v*.014 + talk*Math.sin(simTime*7.1)*.008 + sad*.025), dt);
+    advance(headAngle, amount*(Math.sin((simTime-C.HEAD_LAG)*2.8)*.010 - bodyAngle.v*.014 + talk*Math.sin(simTime*7.1)*.008 + sad*.025+study*(.025+Math.sin(simTime*2.1)*.009)), dt);
     advance(headY, amount*(Math.sin((simTime-.12)*2.7)*.65-bodyY.v*.012+sad*.8), dt);
     advance(arm, amount*(Math.sin(simTime*(3.4+velocity*2.4)+.7)*(C.ARM_AMPLITUDE+velocity*C.RUN_ARM_AMPLITUDE) - happy*.065 + sad*.1 + surprised*.13), dt);
     advance(backArm, amount*(Math.sin(simTime*(3.1+velocity*2.1)+2.2)*(.07+velocity*.10) - surprised*.17), dt);
     advance(star, amount*(Math.sin(simTime*2.6+.9)*.033+happy*.045-surprised*.04), dt);
-    const gaze = pointer ?? [Math.sin(simTime*.81)*.65+run*.7,Math.sin(simTime*.61+.9)*.45+sad*.55];
+    const gaze = study>.3?[Math.sin(simTime*2.5)*.7,2.3]:pointer ?? [Math.sin(simTime*.81)*.65+run*.7,Math.sin(simTime*.61+.9)*.45+sad*.55];
     advance(gazeX, gaze[0]*C.GAZE_DISTANCE, dt); advance(gazeY, gaze[1]*C.GAZE_DISTANCE, dt);
     // Ondas con retraso progresivo + reacción a la aceleración de la pieza anterior.
     tail.forEach((s, i) => {
@@ -173,7 +175,7 @@
     }
   }
   function updatePose() {
-    const t=simTime,a=reduced?.16:1,v=Math.max(0,speed.x),sad=emotion[3].x,surprise=emotion[4].x;
+    const t=simTime,a=reduced?.16:1,v=Math.max(0,speed.x),sad=emotion[3].x,surprise=emotion[4].x,study=clamp(emotion[6].x,0,1);
     const breath = Math.sin(t*2.35)*.005*a;
     const squash = clamp(bodyY.v*.00045,-.022,.022)*a;
     const shake=current===4?Math.sin(stateAge*35)*Math.exp(-stateAge*7)*2.3*a:0;
@@ -187,9 +189,11 @@
     }
     ['mechon_superior','mechon_medio','mechon_inferior'].forEach((name,i)=>pose.set(name,transform(pose.get(meta[`${name}.png`].parent),meta[`${name}.png`].pivot,wisps[i].x)));
     const head=pose.get('cabeza');
-    pose.set('bracito',transform(head,[344,211],arm.x,1,1,Math.sin(t*3.1)*.25*a,0));
+    pose.set('bracito',transform(head,[344,211],arm.x*(1-study)-study*.48,1-study*.24,1-study*.16,Math.sin(t*3.1)*.25*a+study*12,study*15));
     pose.set('bracito_raiz',pose.get('bracito'));
     pose.set('bracito_trasero',transform(body,[483,149],backArm.x));
+    pose.set('libro',transform(body,[407,245],Math.sin(t*2.1+.5)*.014*a,1,1,0,Math.sin(t*2.8+.4)*.7*a));
+    pose.set('mano_estudio_derecha',transform(head,[483,149],-.6+backArm.x*.12,.8,.8,-15,74+Math.sin(t*2.8+.4)*.7*a));
     const pulse=1+(Math.sin(t*4.3)*.028+surprise*.09)*a;
     pose.set('estrella',transform(head,[393,96],star.x,pulse,pulse));
     for (const side of ['izquierdo','derecho']) {
@@ -220,9 +224,11 @@
     const glow=.16+(Math.sin(t*2.4)*.045+.16*Math.max(0,speed.x))*amount;
     ctx.save();ctx.globalCompositeOperation='screen';layer('glow_estela',pose.get('estela_01_base'),glow);ctx.restore();
     drawTail();
-    for(const name of ['bracito_trasero','bracito_raiz'])layer(name,pose.get(name));
-    layer('respaldo_cuerpo',pose.get('cuerpo'));
-    layer('cuerpo',pose.get('cuerpo'));layer('cabeza',pose.get('cabeza'));
+    const study=clamp(emotion[6].x,0,1);
+    layer('bracito_trasero',pose.get('bracito_trasero'),1-study);layer('bracito_raiz',pose.get('bracito_raiz'),1-study);
+    layer('respaldo_cuerpo',pose.get('cuerpo'),1-study);
+    layer('cuerpo',pose.get('cuerpo'),1-study);layer('cabeza',pose.get('cabeza'),1-study);
+    layer('respaldo_estudio',pose.get('cuerpo'),study);layer('cuerpo_estudio',pose.get('cuerpo'),study);layer('cabeza_estudio',pose.get('cabeza'),study);
     const head=pose.get('cabeza');
     layer('mejilla_izquierda',head,.73+happy*.27+surprise*.2-sad*.2,{sx:1+happy*.04,sy:1+happy*.03});
     layer('mejilla_derecha',head,.76+happy*.24+surprise*.2-sad*.2);
@@ -251,7 +257,7 @@
     layer('ceja_izquierda',head,1,{angle:sad*-.15+surprise*-.08,dy:-surprise*2+sad*.4});
     layer('ceja_derecha',head,sad*.6+surprise*.55,{angle:sad*.12,dy:-surprise*2});
     // Transiciones con pesos de resorte; el habla elige tres dibujos independientes.
-    const rest=clamp(emotion[0].x,0,1),neutral=rest;
+    const rest=clamp(emotion[0].x,0,1),neutral=clamp(rest+study,0,1);
     layer('boca_neutra',head,neutral);
     layer('boca_feliz',head,clamp(happy+run,0,1));
     layer('boca_triste',head,sad);
@@ -259,8 +265,22 @@
     const syllable=(Math.sin(t*18)+Math.sin(t*10.7+.5)*.45+1.45)/2.9;
     const mouth=syllable>.65?'a':syllable>.30?'b':'c';
     layer(`boca_hablando_${mouth}`,head,talk,{dy:Math.sin(t*6.4)*.45*amount});
+    // El libro se mueve con el cuerpo; los brazos quedan por delante para
+    // sostenerlo. Una hoja curva cruza el pliegue en su propio ritmo.
+    if(study>.002){
+      ctx.save();ctx.transform(...pose.get('libro'));ctx.globalAlpha=study;
+      ctx.drawImage(bookImage,318,183,184,123);
+      const phase=(t*.62)%1,turn=smooth(clamp((phase-.12)/.65,0,1));
+      if(phase>.12&&phase<.77){
+        const swing=Math.cos(turn*Math.PI),height=Math.sin(turn*Math.PI)*(reduced?2:14);
+        ctx.fillStyle='#fff4e0';ctx.strokeStyle='#ffd08d';ctx.lineWidth=.6;
+        ctx.beginPath();ctx.moveTo(410,225);ctx.bezierCurveTo(410+swing*24,208-height,410+swing*52,201-height,410+swing*77,200);ctx.quadraticCurveTo(410+swing*60,209,410,225);ctx.fill();ctx.stroke();
+      }
+      ctx.restore();
+      layer('mano_estudio_derecha',pose.get('mano_estudio_derecha'),study);
+    }
     layer('bracito',pose.get('bracito'));
-    ctx.save();ctx.globalCompositeOperation='screen';layer('glow_cuerpo',pose.get('cuerpo'),glow*.48);ctx.restore();
+    ctx.save();ctx.globalCompositeOperation='screen';layer('glow_cuerpo',pose.get('cuerpo'),glow*.48*(1-study));ctx.restore();
     // Reacciones breves: destellos sobre la estrella, sin cubrir la cara.
     if((happy>.3||surprise>.3)&&stateAge<1.2){
       const strength=Math.sin(clamp(stateAge/1.2,0,1)*Math.PI)*(happy+surprise)*amount;
@@ -275,7 +295,7 @@
     ctx.font='14px system-ui';ctx.fillStyle=background==='#fff4e0'?'#63578a':'#b4bed8';
     ctx.fillText(current===5?`Velocidad ${speedInput.toFixed(1)}×`:'Tally · muestra de movimiento',64,574);
     // Marcas discretas de posición dentro de la secuencia exportada.
-    for(let i=0;i<6;i++){ctx.fillStyle=i===current?'#c9b5ff':background==='#fff4e0'?'#c2b4d4':'#34415d';ctx.beginPath();ctx.arc(850+i*14,553,i===current?3:2,0,Math.PI*2);ctx.fill();}
+    for(let i=0;i<STATES.length;i++){ctx.fillStyle=i===current?'#c9b5ff':background==='#fff4e0'?'#c2b4d4':'#34415d';ctx.beginPath();ctx.arc(850+i*14,553,i===current?3:2,0,Math.PI*2);ctx.fill();}
     performanceSamples.push(performance.now()-started);if(performanceSamples.length>1800)performanceSamples.shift();
   }
   function frame(now) {
@@ -291,7 +311,7 @@
   }
   function updateTimeline(){
     const label=document.querySelector('#state-name');if(label)label.textContent=LABELS[current];
-    const time=document.querySelector('#time');if(time)time.textContent=`${loopTime.toFixed(1)} / 9.6 s`;
+    const time=document.querySelector('#time');if(time)time.textContent=`${loopTime.toFixed(1)} / ${C.DURATION} s`;
     syncControls();
   }
   function seek(seconds){
@@ -310,6 +330,9 @@
     off.getContext('2d').drawImage(image,x,y,x1-x,y1-y,0,0,off.width,off.height);
     assets.set(name,{image:off,x,y});
   })).then(async()=>{
+    const bookSource=new Image();bookSource.src=window.TALLY_ASSETS.book;await bookSource.decode();
+    bookImage=document.createElement('canvas');bookImage.width=368;bookImage.height=246;
+    bookImage.getContext('2d').drawImage(bookSource,0,0,368,246);
     // Solapes de movimiento: se prolonga cada tira con textura vecina, conservando
     // los recortes aprobados. Sólo se prepara una vez; evita grietas al rotar.
     const expand=document.createElement('canvas');expand.width=525;expand.height=336;
@@ -317,17 +340,17 @@
     const hiddenTail=new Image();hiddenTail.src=window.TALLY_ASSETS.hiddenTail;await hiddenTail.decode();
     // La parte de estela tapada por el brazo no existe en el PNG original.
     // La placa oculta aprobada la prolonga antes de aplicar las articulaciones.
-    eg.save();eg.clip(new Path2D('M 254 205 C 280 185 315 179 345 184 L 367 209 L 366 250 L 254 258 Z'));eg.drawImage(hiddenTail,0,0,525,336);eg.restore();
+    const tailRoot=document.createElement('canvas');tailRoot.width=525;tailRoot.height=336;
+    const tr=tailRoot.getContext('2d');tr.drawImage(hiddenTail,0,0,525,336);tr.globalCompositeOperation='destination-in';
+    tr.save();tr.translate(280,224);tr.scale(1,.8);const rootFade=tr.createRadialGradient(0,0,37,0,0,50);rootFade.addColorStop(0,'white');rootFade.addColorStop(1,'transparent');tr.fillStyle=rootFade;tr.fillRect(-55,-55,110,110);tr.restore();eg.drawImage(tailRoot,0,0);
     eg.save();eg.clip(new Path2D('M 390 61 C 433 64 474 99 484 137 C 501 178 474 219 439 238 C 413 255 375 257 340 246 C 303 238 281 211 277 176 C 269 143 283 111 307 91 C 332 71 359 59 390 61 Z'));eg.drawImage(hiddenTail,0,0,525,336);eg.restore();
     const tailNames=Array.from({length:8},(_,i)=>i===0?'estela_01_base':i===7?'estela_08_punta':`estela_0${i+1}`);
     for(const name of tailNames.slice().reverse()){const a=assets.get(name);eg.drawImage(a.image,a.x,a.y);}
-    // Retirar el borde residual del brazo que quedaba horneado en la estela.
-    const repair=document.createElement('canvas');repair.width=30;repair.height=45;
-    const rg=repair.getContext('2d');rg.drawImage(hiddenTail,254*hiddenTail.width/525,204*hiddenTail.height/336,30*hiddenTail.width/525,45*hiddenTail.height/336,0,0,30,45);
-    const repairData=rg.getImageData(0,0,30,45);
-    for(let y=0;y<45;y++)for(let x=0;x<30;x++)repairData.data[(y*30+x)*4+3]*=smooth(Math.min(x,29-x)/6)*smooth(Math.min(y,44-y)/8);
-    rg.putImageData(repairData,0,0);eg.drawImage(repair,254,204);
+    // Reemplazar el borde residual con pintura continua y máscara suave,
+    // sin un parche rectangular que quede expuesto al mover ambos brazos.
+    eg.drawImage(tailRoot,0,0);
     for(const name of ['mechon_superior','mechon_medio','mechon_inferior']){const a=assets.get(name);eg.drawImage(a.image,a.x,a.y);}
+    eg.clearRect(480,112,45,82);
     tailTexture=document.createElement('canvas');tailTexture.width=525;tailTexture.height=336;tailTexture.getContext('2d').drawImage(expand,0,0);
     tailSurface=document.createElement('canvas');tailSurface.width=700;tailSurface.height=480;
     const tailPixels=eg.getImageData(0,0,525,336).data;
@@ -348,9 +371,27 @@
     const bg=backing.getContext('2d');
     for(const [dx,dy]of [[-1,0],[1,0],[0,-1],[0,1]])bg.drawImage(expand,dx,dy);
     bg.drawImage(expand,0,0);assets.set('respaldo_cuerpo',{image:backing,x:0,y:0});
+    const cleanSkin=new Image();cleanSkin.src=window.TALLY_ASSETS.hiddenSkin;await cleanSkin.decode();
+    const studySkin=document.createElement('canvas');studySkin.width=525;studySkin.height=336;
+    const sg=studySkin.getContext('2d');sg.drawImage(expand,0,0);
+    const skinPatch=(kind)=>{
+      const p=document.createElement('canvas');p.width=525;p.height=336;const pg=p.getContext('2d');pg.drawImage(cleanSkin,0,0,525,336);pg.globalCompositeOperation='destination-in';
+      if(kind==='arm'){pg.save();pg.translate(312,224);pg.scale(1,.7);const fade=pg.createRadialGradient(0,0,40,0,0,72);fade.addColorStop(0,'white');fade.addColorStop(1,'transparent');pg.fillStyle=fade;pg.fillRect(-80,-80,160,160);pg.restore();}
+      else{const fade=pg.createLinearGradient(450,0,478,0);fade.addColorStop(0,'transparent');fade.addColorStop(1,'white');pg.fillStyle=fade;pg.fillRect(450,115,75,110);}
+      sg.drawImage(p,0,0);
+    };
+    skinPatch('arm');skinPatch('rear');
+    sg.globalCompositeOperation='destination-in';sg.fillStyle='white';sg.fill(new Path2D('M 390 61 C 433 64 474 99 484 137 C 501 178 474 219 439 238 C 413 255 375 257 340 246 C 303 238 281 211 277 176 C 269 143 283 111 307 91 C 332 71 359 59 390 61 Z'));
+    const studyBacking=document.createElement('canvas');studyBacking.width=525;studyBacking.height=336;const sb=studyBacking.getContext('2d');
+    for(const [dx,dy]of [[-2,0],[2,0],[0,-2],[0,2],[0,0]])sb.drawImage(studySkin,dx,dy);
+    assets.set('respaldo_estudio',{image:studyBacking,x:0,y:0});
+    for(const [name,y,h]of [['cuerpo_estudio',196,140],['cabeza_estudio',0,216]]){
+      const p=document.createElement('canvas');p.width=525;p.height=336;p.getContext('2d').drawImage(studySkin,0,y,525,h,0,y,525,h);assets.set(name,{image:p,x:0,y:0});
+    }
     // La raíz pertenece al brazo: se prolonga su pintura lavanda por detrás
     // de la cabeza, sin añadir una cuña de piel sobre el contorno de la cara.
     const originalRear=assets.get('bracito_trasero');
+    assets.set('mano_estudio_derecha',originalRear);
     const rearSource=document.createElement('canvas');rearSource.width=525;rearSource.height=336;
     rearSource.getContext('2d').drawImage(originalRear.image,originalRear.x,originalRear.y);
     const rearPixels=rearSource.getContext('2d').getImageData(0,0,525,336).data;

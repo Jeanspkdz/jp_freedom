@@ -28,16 +28,17 @@ try{
   await evaluate('TallyPuppet.ready.then(()=>{TallyPuppet.pause();return true;})');
   const baseline=await evaluate('TallyPuppet.metrics()');assert.deepEqual(baseline.errors,[]);
   const frames=[];
-  for(let i=0;i<6;i++){
-    const time=i*1.6+.65;
+  const states=await evaluate('TallyPuppet.states'),duration=await evaluate('TallyPuppet.constants.DURATION'),frameCount=Math.round(duration*60);
+  for(let i=0;i<states.length;i++){
+    const time=i*1.4+(i===6?.85:.65);
     const frame=await evaluate(`(()=>{TallyPuppet.seek(${time});return {image:TallyPuppet.snapshot(),metrics:TallyPuppet.metrics()};})()`);
-    assert.equal(frame.metrics.state,['REPOSO','FELIZ','HABLANDO','TRISTE','SORPRENDIDA','CORRIENDO'][i]);
+    assert.equal(frame.metrics.state,states[i]);
     await writeFile(join(out,`estado-${i+1}.png`),Buffer.from(frame.image.split(',')[1],'base64'));frames.push(frame);
   }
-  const board=await evaluate(`(async()=>{const frames=${JSON.stringify(frames.map(f=>f.image))};const c=document.createElement('canvas');c.width=1500;c.height=600;const g=c.getContext('2d');for(let i=0;i<frames.length;i++){const image=new Image();image.src=frames[i];await image.decode();g.drawImage(image,(i%3)*500,Math.floor(i/3)*300,500,300);}return c.toDataURL('image/png');})()`);
+  const board=await evaluate(`(async()=>{const frames=${JSON.stringify(frames.map(f=>f.image))};const c=document.createElement('canvas');c.width=2000;c.height=600;const g=c.getContext('2d');g.fillStyle='#10182b';g.fillRect(0,0,c.width,c.height);for(let i=0;i<frames.length;i++){const image=new Image();image.src=frames[i];await image.decode();g.drawImage(image,(i%4)*500,Math.floor(i/4)*300,500,300);}return c.toDataURL('image/png');})()`);
   await writeFile(join(out,'todos-los-estados.png'),Buffer.from(board.split(',')[1],'base64'));
   // Cada botón debe seleccionar su estado, y el control de pausa debe congelar el tiempo.
-  for(const state of ['REPOSO','FELIZ','HABLANDO','TRISTE','SORPRENDIDA','CORRIENDO']){
+  for(const state of states){
     const selected=await evaluate(`(()=>{document.querySelector('[data-state="${state}"]').click();TallyPuppet.advance(.3);return TallyPuppet.metrics().state;})()`);assert.equal(selected,state);
   }
   const speedMetrics=[];
@@ -50,7 +51,7 @@ try{
   const pausedTime=await evaluate('TallyPuppet.pause();TallyPuppet.metrics().time');await new Promise(r=>setTimeout(r,120));assert.equal(await evaluate('TallyPuppet.metrics().time'),pausedTime);
   const poseA=frames[0].metrics.pose,poseB=frames[5].metrics.pose;
   for(const name of ['cuerpo','cabeza','bracito','bracito_trasero','estrella','estela_01_base','estela_08_punta','mechon_superior','pupila_izquierda'])assert.notDeepEqual(poseA[name],poseB[name],`Pieza inmóvil: ${name}`);
-  await evaluate('TallyPuppet.useSequence();TallyPuppet.setSpeed(1);TallyPuppet.seek(2.25);');
+  await evaluate('TallyPuppet.useSequence();TallyPuppet.setSpeed(1);TallyPuppet.seek(9.25);');
   await cdp('Page.enable');const desktop=await cdp('Page.captureScreenshot',{format:'png'});await writeFile(join(out,'vista-escritorio.png'),Buffer.from(desktop.data,'base64'));
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const mobile=await evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth})');assert.ok(mobile.scroll<=mobile.width,'No debe haber desbordamiento horizontal en móvil');
@@ -59,7 +60,7 @@ try{
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await new Promise(r=>setTimeout(r,100));assert.equal(await evaluate('TallyPuppet.metrics().reducedMotion'),true);
-  await evaluate('TallyPuppet.seek(8.65);TallyPuppet.setBackground("#fff4e0");');
+  await evaluate('TallyPuppet.seek(9.25);TallyPuppet.setBackground("#fff4e0");');
   const light=await evaluate('TallyPuppet.snapshot()');await writeFile(join(out,'fondo-claro.png'),Buffer.from(light.split(',')[1],'base64'));
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   await cdp('Emulation.setDeviceMetricsOverride',{width:1200,height:1020,deviceScaleFactor:1,mobile:false});
@@ -74,12 +75,22 @@ try{
     let encoderLog='';encoder.stderr.on('data',b=>encoderLog+=b);let encoderError;encoder.on('error',error=>encoderError=error);
     const encoded=new Promise((resolve,reject)=>{encoder.on('exit',code=>code===0?resolve():reject(new Error(`FFmpeg ${code}: ${encoderLog}`)));encoder.on('error',reject);});
     await evaluate('TallyPuppet.pause();TallyPuppet.useSequence();');
-    for(let index=0;index<576;index++){
+    for(let index=0;index<frameCount;index++){
       const image=await evaluate(`(()=>{${index?'TallyPuppet.advance(1/60);':'TallyPuppet.draw();'}return TallyPuppet.snapshot('image/jpeg',.96);})()`);
       if(encoderError)throw encoderError;
       if(!encoder.stdin.write(Buffer.from(image.split(',')[1],'base64')))await new Promise(resolve=>encoder.stdin.once('drain',resolve));
     }
     encoder.stdin.end();await encoded;
+    // Vista dedicada para revisar el libro, la mirada y varios pasos de hoja.
+    const studyEncoder=spawn(ffmpeg,['-y','-f','image2pipe','-vcodec','mjpeg','-framerate','60','-i','pipe:0','-an','-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart',join(out,'tally-estudiando.mp4')],{windowsHide:true,stdio:['pipe','ignore','pipe']});
+    let studyLog='';studyEncoder.stderr.on('data',b=>studyLog+=b);
+    const studyEncoded=new Promise((resolve,reject)=>{studyEncoder.on('exit',code=>code===0?resolve():reject(new Error(studyLog)));studyEncoder.on('error',reject);});
+    await evaluate("TallyPuppet.useSequence();TallyPuppet.setState('ESTUDIANDO');TallyPuppet.advance(.6);");
+    for(let i=0;i<300;i++){
+      const frame=await evaluate("(()=>{TallyPuppet.advance(1/60);return TallyPuppet.snapshot('image/jpeg',.96);})()");
+      if(!studyEncoder.stdin.write(Buffer.from(frame.split(',')[1],'base64')))await new Promise(resolve=>studyEncoder.stdin.once('drain',resolve));
+    }
+    studyEncoder.stdin.end();await studyEncoded;
     // Medir también la ejecución en tiempo real, por separado del vídeo exportado.
     await evaluate('TallyPuppet.useSequence();TallyPuppet.resetMetrics();TallyPuppet.play();');await new Promise(r=>setTimeout(r,3200));
     const bytes=await readFile(output);recording={mime:'video/mp4',bytes:bytes.length,metrics:await evaluate('TallyPuppet.metrics()')};
@@ -94,7 +105,7 @@ try{
   assert.ok(perf.renderMs.p95<16.67,`El render p95 supera el presupuesto: ${perf.renderMs.p95}`);
   const report={phase:2,status:'passed',browser:await cdp('Browser.getVersion'),standaloneFile:true,states:frames.map(f=>f.metrics.state),independentPoseChanges:true,
     speedEmission:{stopped:speedMetrics[0].emittedParticles,fast:speedMetrics[1].emittedParticles},speedSliderChecked:true,pauseChecked:true,mobileNoOverflow:true,intermediateNoOverflow:true,reducedMotionChecked:true,
-    performance:perf,video:recording?{mime:recording.mime,bytes:recording.bytes,fps:60,frames:576,...videoMetadata}:null,browserErrors};
+    performance:perf,video:recording?{mime:recording.mime,bytes:recording.bytes,fps:60,frames:frameCount,...videoMetadata}:null,browserErrors};
   await writeFile(join(out,'verification.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({status:report.status,renderMs:perf.renderMs,frameIntervalMs:perf.frameIntervalMs,states:report.states,video:report.video},null,2));
 }finally{socket?.close();browser.kill();if(browser.exitCode===null)await new Promise(done=>browser.once('exit',done));await rm(profile,{recursive:true,force:true}).catch(()=>{});}

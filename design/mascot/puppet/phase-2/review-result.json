@@ -15,5 +15,13 @@
   ],
   "evidence": "Recapturas de los mismos seis estados, escritorio, móvil y fondo claro tras las correcciones",
   "limitations": "El revisor no reprodujo el MP4. El archivo se verificó por separado mediante decodificación completa y capturas de sus seis estados. La aprobación de fase 2 por el usuario sigue pendiente.",
-  "androidIntegrationChanged": false
+  "androidIntegrationChanged": false,
+  "studyPoseReview": {
+    "disposition": "ship",
+    "scope": "verdict_pass_on_study_pose_surface_fixes",
+    "frontArmSurface": "resolved",
+    "rightHeadContour": "resolved",
+    "evidence": "estado-7.png, escritorio, móvil y fondo claro",
+    "limitations": "El revisor no reprodujo los MP4; su decodificación se verifica por separado. Pendiente aprobación del usuario."
+  }
 }
