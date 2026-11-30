@@ -1,0 +1,1154 @@
+{
+  "phase": 1,
+  "status": "pending-user-review",
+  "canvas": {
+    "width": 525,
+    "height": 336
+  },
+  "source": {
+    "file": "source/tally_comet.png",
+    "sha256": "26be8f940adf37f858126593ff0e10773064f77419fa03ef7b2693cd34455e59"
+  },
+  "stack": [
+    "estela_08_punta",
+    "estela_07",
+    "estela_06",
+    "estela_05",
+    "estela_04",
+    "estela_03",
+    "estela_02",
+    "estela_01_base",
+    "mechon_superior",
+    "mechon_medio",
+    "mechon_inferior",
+    "bracito_trasero",
+    "bracito_raiz",
+    "cuerpo",
+    "cabeza",
+    "mejilla_izquierda",
+    "mejilla_derecha",
+    "estrella",
+    "ojo_izquierdo_abierto",
+    "ojo_derecho_abierto",
+    "pupila_izquierda",
+    "pupila_derecha",
+    "brillo_ojo_izquierdo",
+    "brillo_ojo_derecho",
+    "ceja_izquierda",
+    "boca_feliz",
+    "bracito"
+  ],
+  "tailCutsX": [
+    525,
+    310,
+    268,
+    226,
+    184,
+    142,
+    100,
+    58,
+    0
+  ],
+  "layers": {
+    "estela_01_base.png": {
+      "file": "layers/estela_01_base.png",
+      "kind": "tail_segment",
+      "pivot": [
+        315,
+        164
+      ],
+      "parent": "cuerpo",
+      "defaultVisible": true,
+      "drawOrder": 7,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 17932,
+      "transparentPixels": 158468,
+      "bounds": [
+        298,
+        19,
+        513,
+        264
+      ]
+    },
+    "estela_02.png": {
+      "file": "layers/estela_02.png",
+      "kind": "tail_segment",
+      "pivot": [
+        284,
+        170
+      ],
+      "parent": "estela_01_base",
+      "defaultVisible": true,
+      "drawOrder": 6,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 4615,
+      "transparentPixels": 171785,
+      "bounds": [
+        268,
+        15,
+        318,
+        266
+      ]
+    },
+    "estela_03.png": {
+      "file": "layers/estela_03.png",
+      "kind": "tail_segment",
+      "pivot": [
+        242,
+        185
+      ],
+      "parent": "estela_02",
+      "defaultVisible": true,
+      "drawOrder": 5,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 10023,
+      "transparentPixels": 166377,
+      "bounds": [
+        225,
+        12,
+        276,
+        273
+      ]
+    },
+    "estela_04.png": {
+      "file": "layers/estela_04.png",
+      "kind": "tail_segment",
+      "pivot": [
+        200,
+        206
+      ],
+      "parent": "estela_03",
+      "defaultVisible": true,
+      "drawOrder": 4,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 9415,
+      "transparentPixels": 166985,
+      "bounds": [
+        184,
+        16,
+        234,
+        281
+      ]
+    },
+    "estela_05.png": {
+      "file": "layers/estela_05.png",
+      "kind": "tail_segment",
+      "pivot": [
+        158,
+        235
+      ],
+      "parent": "estela_04",
+      "defaultVisible": true,
+      "drawOrder": 3,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 7806,
+      "transparentPixels": 168594,
+      "bounds": [
+        142,
+        31,
+        192,
+        281
+      ]
+    },
+    "estela_06.png": {
+      "file": "layers/estela_06.png",
+      "kind": "tail_segment",
+      "pivot": [
+        116,
+        260
+      ],
+      "parent": "estela_05",
+      "defaultVisible": true,
+      "drawOrder": 2,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 5954,
+      "transparentPixels": 170446,
+      "bounds": [
+        100,
+        114,
+        150,
+        261
+      ]
+    },
+    "estela_07.png": {
+      "file": "layers/estela_07.png",
+      "kind": "tail_segment",
+      "pivot": [
+        74,
+        287
+      ],
+      "parent": "estela_06",
+      "defaultVisible": true,
+      "drawOrder": 1,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 4344,
+      "transparentPixels": 172056,
+      "bounds": [
+        58,
+        148,
+        108,
+        293
+      ]
+    },
+    "estela_08_punta.png": {
+      "file": "layers/estela_08_punta.png",
+      "kind": "tail_segment",
+      "pivot": [
+        32,
+        310
+      ],
+      "parent": "estela_07",
+      "defaultVisible": true,
+      "drawOrder": 0,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 2824,
+      "transparentPixels": 173576,
+      "bounds": [
+        12,
+        219,
+        66,
+        324
+      ]
+    },
+    "mechon_superior.png": {
+      "file": "layers/mechon_superior.png",
+      "kind": "loose_wisp",
+      "pivot": [
+        354,
+        48
+      ],
+      "parent": "estela_01_base",
+      "defaultVisible": true,
+      "drawOrder": 8,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 2583,
+      "transparentPixels": 173817,
+      "bounds": [
+        201,
+        12,
+        387,
+        61
+      ]
+    },
+    "mechon_medio.png": {
+      "file": "layers/mechon_medio.png",
+      "kind": "loose_wisp",
+      "pivot": [
+        292,
+        83
+      ],
+      "parent": "estela_02",
+      "defaultVisible": true,
+      "drawOrder": 9,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 3769,
+      "transparentPixels": 172631,
+      "bounds": [
+        150,
+        35,
+        315,
+        98
+      ]
+    },
+    "mechon_inferior.png": {
+      "file": "layers/mechon_inferior.png",
+      "kind": "loose_wisp",
+      "pivot": [
+        237,
+        242
+      ],
+      "parent": "estela_03",
+      "defaultVisible": true,
+      "drawOrder": 10,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 1031,
+      "transparentPixels": 175369,
+      "bounds": [
+        171,
+        232,
+        257,
+        271
+      ]
+    },
+    "cuerpo.png": {
+      "file": "layers/cuerpo.png",
+      "kind": "cuerpo",
+      "pivot": [
+        385,
+        216
+      ],
+      "parent": null,
+      "defaultVisible": true,
+      "drawOrder": 13,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 6948,
+      "transparentPixels": 169452,
+      "bounds": [
+        292,
+        196,
+        466,
+        253
+      ]
+    },
+    "cabeza.png": {
+      "file": "layers/cabeza.png",
+      "kind": "cabeza",
+      "pivot": [
+        385,
+        174
+      ],
+      "parent": "cuerpo",
+      "defaultVisible": true,
+      "drawOrder": 14,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 27190,
+      "transparentPixels": 149210,
+      "bounds": [
+        275,
+        61,
+        487,
+        216
+      ]
+    },
+    "bracito_trasero.png": {
+      "file": "layers/bracito_trasero.png",
+      "kind": "bracito_trasero",
+      "pivot": [
+        483,
+        149
+      ],
+      "parent": "cuerpo",
+      "defaultVisible": true,
+      "drawOrder": 11,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 1720,
+      "transparentPixels": 174680,
+      "bounds": [
+        464,
+        124,
+        508,
+        181
+      ]
+    },
+    "bracito.png": {
+      "file": "layers/bracito.png",
+      "kind": "bracito",
+      "pivot": [
+        344,
+        211
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 26,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 4391,
+      "transparentPixels": 172009,
+      "bounds": [
+        265,
+        182,
+        360,
+        247
+      ]
+    },
+    "estrella.png": {
+      "file": "layers/estrella.png",
+      "kind": "estrella",
+      "pivot": [
+        393,
+        96
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 17,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 2082,
+      "transparentPixels": 174318,
+      "bounds": [
+        369,
+        69,
+        419,
+        123
+      ]
+    },
+    "ojos_abiertos.png": {
+      "file": "layers/ojos_abiertos.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 3592,
+      "transparentPixels": 172808,
+      "bounds": [
+        346,
+        104,
+        471,
+        181
+      ]
+    },
+    "pupilas.png": {
+      "file": "layers/pupilas.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 667,
+      "transparentPixels": 175733,
+      "bounds": [
+        357,
+        118,
+        460,
+        162
+      ]
+    },
+    "brillos_ojos.png": {
+      "file": "layers/brillos_ojos.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 266,
+      "transparentPixels": 176134,
+      "bounds": [
+        370,
+        114,
+        457,
+        148
+      ]
+    },
+    "cejas.png": {
+      "file": "layers/cejas.png",
+      "kind": "guide",
+      "pivot": [
+        354,
+        114
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 89,
+      "transparentPixels": 176311,
+      "bounds": [
+        347,
+        108,
+        360,
+        120
+      ]
+    },
+    "boca_feliz.png": {
+      "file": "layers/boca_feliz.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 25,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 2332,
+      "transparentPixels": 174068,
+      "bounds": [
+        398,
+        142,
+        452,
+        198
+      ]
+    },
+    "mejillas.png": {
+      "file": "layers/mejillas.png",
+      "kind": "guide",
+      "pivot": [
+        414,
+        170
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 1250,
+      "transparentPixels": 175150,
+      "bounds": [
+        344,
+        137,
+        480,
+        199
+      ]
+    },
+    "bracito_raiz.png": {
+      "file": "layers/bracito_raiz.png",
+      "kind": "bracito_raiz",
+      "pivot": [
+        344,
+        211
+      ],
+      "parent": "bracito",
+      "defaultVisible": true,
+      "drawOrder": 12,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 125,
+      "transparentPixels": 176275,
+      "bounds": [
+        356,
+        199,
+        367,
+        220
+      ]
+    },
+    "ojos_cerrados.png": {
+      "file": "layers/ojos_cerrados.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 273,
+      "transparentPixels": 176127,
+      "bounds": [
+        352,
+        122,
+        466,
+        162
+      ]
+    },
+    "ojos_felices.png": {
+      "file": "layers/ojos_felices.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 271,
+      "transparentPixels": 176129,
+      "bounds": [
+        352,
+        117,
+        466,
+        157
+      ]
+    },
+    "parpados_cansados.png": {
+      "file": "layers/parpados_cansados.png",
+      "kind": "guide",
+      "pivot": [
+        411,
+        144
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 273,
+      "transparentPixels": 176127,
+      "bounds": [
+        351,
+        114,
+        467,
+        151
+      ]
+    },
+    "boca_neutra.png": {
+      "file": "layers/boca_neutra.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 115,
+      "transparentPixels": 176285,
+      "bounds": [
+        409,
+        162,
+        442,
+        173
+      ]
+    },
+    "boca_triste.png": {
+      "file": "layers/boca_triste.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 128,
+      "transparentPixels": 176272,
+      "bounds": [
+        409,
+        166,
+        442,
+        181
+      ]
+    },
+    "boca_sorprendida.png": {
+      "file": "layers/boca_sorprendida.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 335,
+      "transparentPixels": 176065,
+      "bounds": [
+        416,
+        161,
+        434,
+        185
+      ]
+    },
+    "boca_hablando_a.png": {
+      "file": "layers/boca_hablando_a.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 1617,
+      "transparentPixels": 174783,
+      "bounds": [
+        401,
+        151,
+        448,
+        189
+      ]
+    },
+    "boca_hablando_b.png": {
+      "file": "layers/boca_hablando_b.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 772,
+      "transparentPixels": 175628,
+      "bounds": [
+        406,
+        158,
+        442,
+        182
+      ]
+    },
+    "boca_hablando_c.png": {
+      "file": "layers/boca_hablando_c.png",
+      "kind": "mouth",
+      "pivot": [
+        425,
+        172
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 470,
+      "transparentPixels": 175930,
+      "bounds": [
+        409,
+        161,
+        438,
+        179
+      ]
+    },
+    "ceja_derecha.png": {
+      "file": "layers/ceja_derecha.png",
+      "kind": "ceja_derecha",
+      "pivot": [
+        453,
+        101
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 62,
+      "transparentPixels": 176338,
+      "bounds": [
+        442,
+        97,
+        461,
+        104
+      ]
+    },
+    "ojo_izquierdo_abierto.png": {
+      "file": "layers/ojo_izquierdo_abierto.png",
+      "kind": "eye",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 18,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 2266,
+      "transparentPixels": 174134,
+      "bounds": [
+        346,
+        124,
+        398,
+        181
+      ]
+    },
+    "ojo_derecho_abierto.png": {
+      "file": "layers/ojo_derecho_abierto.png",
+      "kind": "eye",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 19,
+      "provenance": "pixeles_originales_con_relleno_oculto",
+      "visiblePixels": 1326,
+      "transparentPixels": 175074,
+      "bounds": [
+        435,
+        104,
+        471,
+        154
+      ]
+    },
+    "pupila_izquierda.png": {
+      "file": "layers/pupila_izquierda.png",
+      "kind": "pupil",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "ojo_izquierdo_abierto",
+      "defaultVisible": true,
+      "drawOrder": 20,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 454,
+      "transparentPixels": 175946,
+      "bounds": [
+        357,
+        132,
+        381,
+        162
+      ]
+    },
+    "pupila_derecha.png": {
+      "file": "layers/pupila_derecha.png",
+      "kind": "pupil",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "ojo_derecho_abierto",
+      "defaultVisible": true,
+      "drawOrder": 21,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 213,
+      "transparentPixels": 176187,
+      "bounds": [
+        444,
+        118,
+        460,
+        140
+      ]
+    },
+    "brillo_ojo_izquierdo.png": {
+      "file": "layers/brillo_ojo_izquierdo.png",
+      "kind": "brillo_ojo_izquierdo",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "ojo_izquierdo_abierto",
+      "defaultVisible": true,
+      "drawOrder": 22,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 178,
+      "transparentPixels": 176222,
+      "bounds": [
+        370,
+        132,
+        384,
+        148
+      ]
+    },
+    "brillo_ojo_derecho.png": {
+      "file": "layers/brillo_ojo_derecho.png",
+      "kind": "brillo_ojo_derecho",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "ojo_derecho_abierto",
+      "defaultVisible": true,
+      "drawOrder": 23,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 88,
+      "transparentPixels": 176312,
+      "bounds": [
+        447,
+        114,
+        457,
+        126
+      ]
+    },
+    "ojo_izquierdo_cerrado.png": {
+      "file": "layers/ojo_izquierdo_cerrado.png",
+      "kind": "eye",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 169,
+      "transparentPixels": 176231,
+      "bounds": [
+        352,
+        149,
+        390,
+        162
+      ]
+    },
+    "ojo_derecho_cerrado.png": {
+      "file": "layers/ojo_derecho_cerrado.png",
+      "kind": "eye",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 104,
+      "transparentPixels": 176296,
+      "bounds": [
+        440,
+        122,
+        466,
+        132
+      ]
+    },
+    "ojo_izquierdo_feliz.png": {
+      "file": "layers/ojo_izquierdo_feliz.png",
+      "kind": "eye",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 160,
+      "transparentPixels": 176240,
+      "bounds": [
+        352,
+        143,
+        390,
+        157
+      ]
+    },
+    "ojo_derecho_feliz.png": {
+      "file": "layers/ojo_derecho_feliz.png",
+      "kind": "eye",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 111,
+      "transparentPixels": 176289,
+      "bounds": [
+        440,
+        117,
+        466,
+        130
+      ]
+    },
+    "parpado_izquierdo_cansado.png": {
+      "file": "layers/parpado_izquierdo_cansado.png",
+      "kind": "eye",
+      "pivot": [
+        372,
+        153
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 158,
+      "transparentPixels": 176242,
+      "bounds": [
+        351,
+        142,
+        392,
+        151
+      ]
+    },
+    "parpado_derecho_cansado.png": {
+      "file": "layers/parpado_derecho_cansado.png",
+      "kind": "eye",
+      "pivot": [
+        453,
+        129
+      ],
+      "parent": "cabeza",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 115,
+      "transparentPixels": 176285,
+      "bounds": [
+        439,
+        114,
+        467,
+        124
+      ]
+    },
+    "mejilla_izquierda.png": {
+      "file": "layers/mejilla_izquierda.png",
+      "kind": "cheek",
+      "pivot": [
+        366,
+        185
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 15,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 682,
+      "transparentPixels": 175718,
+      "bounds": [
+        344,
+        175,
+        387,
+        199
+      ]
+    },
+    "mejilla_derecha.png": {
+      "file": "layers/mejilla_derecha.png",
+      "kind": "cheek",
+      "pivot": [
+        466,
+        153
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 16,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 568,
+      "transparentPixels": 175832,
+      "bounds": [
+        452,
+        137,
+        480,
+        170
+      ]
+    },
+    "ceja_izquierda.png": {
+      "file": "layers/ceja_izquierda.png",
+      "kind": "ceja_izquierda",
+      "pivot": [
+        354,
+        114
+      ],
+      "parent": "cabeza",
+      "defaultVisible": true,
+      "drawOrder": 24,
+      "provenance": "recorte_de_pixeles_originales",
+      "visiblePixels": 89,
+      "transparentPixels": 176311,
+      "bounds": [
+        347,
+        108,
+        360,
+        120
+      ]
+    },
+    "glow_cuerpo.png": {
+      "file": "layers/glow_cuerpo.png",
+      "kind": "light",
+      "pivot": [
+        385,
+        168
+      ],
+      "parent": "cuerpo",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 37940,
+      "transparentPixels": 138460,
+      "bounds": [
+        265,
+        51,
+        493,
+        262
+      ]
+    },
+    "glow_estela.png": {
+      "file": "layers/glow_estela.png",
+      "kind": "light",
+      "pivot": [
+        315,
+        164
+      ],
+      "parent": "estela_01_base",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 78456,
+      "transparentPixels": 97944,
+      "bounds": [
+        9,
+        7,
+        516,
+        327
+      ]
+    },
+    "brillo_estrella.png": {
+      "file": "layers/brillo_estrella.png",
+      "kind": "light",
+      "pivot": [
+        393,
+        96
+      ],
+      "parent": "estrella",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 3396,
+      "transparentPixels": 173004,
+      "bounds": [
+        362,
+        62,
+        426,
+        130
+      ]
+    },
+    "chispa_morada_1.png": {
+      "file": "layers/chispa_morada_1.png",
+      "kind": "particle",
+      "pivot": [
+        262,
+        168
+      ],
+      "parent": "estela_08_punta",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 112,
+      "transparentPixels": 176288,
+      "bounds": [
+        256,
+        162,
+        268,
+        174
+      ]
+    },
+    "chispa_morada_2.png": {
+      "file": "layers/chispa_morada_2.png",
+      "kind": "particle",
+      "pivot": [
+        262,
+        168
+      ],
+      "parent": "estela_08_punta",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 232,
+      "transparentPixels": 176168,
+      "bounds": [
+        253,
+        159,
+        271,
+        177
+      ]
+    },
+    "chispa_morada_3.png": {
+      "file": "layers/chispa_morada_3.png",
+      "kind": "particle",
+      "pivot": [
+        262,
+        168
+      ],
+      "parent": "estela_08_punta",
+      "defaultVisible": false,
+      "drawOrder": -1,
+      "provenance": "reconstruccion_por_codigo",
+      "visiblePixels": 347,
+      "transparentPixels": 176053,
+      "bounds": [
+        251,
+        157,
+        273,
+        179
+      ]
+    },
+    "ensamblado_feliz.png": {
+      "file": "layers/ensamblado_feliz.png",
+      "kind": "assembly",
+      "visiblePixels": 85419,
+      "transparentPixels": 90981,
+      "bounds": [
+        12,
+        12,
+        513,
+        324
+      ]
+    }
+  },
+  "validation": {
+    "differentPixels": 0,
+    "opaqueChangedPixels": 0,
+    "maxPremultipliedChannelDelta": 1,
+    "meanPremultipliedChannelDelta": 0.00013038548752834466,
+    "sourceVisiblePixels": 85419,
+    "hiddenSkinPixels": 12507
+  }
+}
