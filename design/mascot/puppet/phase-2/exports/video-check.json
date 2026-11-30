@@ -1,0 +1,27 @@
+{
+  "phase": 2,
+  "status": "passed",
+  "decodedFrames": 576,
+  "fps": 60,
+  "durationSeconds": 9.6,
+  "width": 1000,
+  "height": 600,
+  "files": {
+    "puppet.js": {
+      "bytes": 27828,
+      "sha256": "fb537c811969478efa23573308cffe55f34a80ba1395d2b59d31035655cf7d87"
+    },
+    "template.html": {
+      "bytes": 4360,
+      "sha256": "f30ca1aa1ce1cc7057e09593a8260d30a44c2c881801d80fc3e05f0725489a0f"
+    },
+    "tally-motion.html": {
+      "bytes": 2630290,
+      "sha256": "dbbb3e309a0908d6166f1bc9994ffe5b5a14eaf315f79319e9fb800e1c7eadc1"
+    },
+    "exports/tally-movimiento.mp4": {
+      "bytes": 693126,
+      "sha256": "e08f02ae4fcaa7ed164cba38df057151071e17b4fcf46f5b0200e0292f938220"
+    }
+  }
+}

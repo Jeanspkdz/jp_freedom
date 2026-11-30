@@ -1,0 +1,19 @@
+{
+  "phase": 2,
+  "disposition": "ship",
+  "scope": "verdict_pass_on_two_material_joint_fixes",
+  "reviewer": "impeccable_finish_reviewer",
+  "fixes": [
+    {
+      "issue": "Cerrar abertura negra del brazo trasero sin punta blanca ni corte vertical en la cara",
+      "result": "resolved"
+    },
+    {
+      "issue": "Cerrar costuras oscuras del brazo delantero y los mechones",
+      "result": "resolved"
+    }
+  ],
+  "evidence": "Recapturas de los mismos seis estados, escritorio, móvil y fondo claro tras las correcciones",
+  "limitations": "El revisor no reprodujo el MP4. El archivo se verificó por separado mediante decodificación completa y capturas de sus seis estados. La aprobación de fase 2 por el usuario sigue pendiente.",
+  "androidIntegrationChanged": false
+}
