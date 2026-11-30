@@ -16,6 +16,13 @@
   "evidence": "Recapturas de los mismos seis estados, escritorio, móvil y fondo claro tras las correcciones",
   "limitations": "El revisor no reprodujo el MP4. El archivo se verificó por separado mediante decodificación completa y capturas de sus seis estados. La aprobación de fase 2 por el usuario sigue pendiente.",
   "androidIntegrationChanged": false,
+  "readingGazeReview": {
+    "disposition": "ship",
+    "scope": "reading_gaze_correction_after_user_feedback",
+    "evidence": "estado-7.png, fondo claro y vista móvil",
+    "result": "Ambos iris orientados hacia abajo y ligeramente hacia el centro, mirando las páginas sin estrabismo ni defectos nuevos",
+    "limitations": "Revisión visual de fase 2; no aprueba la integración Android"
+  },
   "studyPoseReview": {
     "disposition": "ship",
     "scope": "verdict_pass_on_study_pose_surface_fixes",

@@ -33,11 +33,12 @@
     STEP: 1 / 120, DURATION: 9.8, STATE_SECONDS: 1.4, MAX_PARTICLES: 90,
     TAIL_AMPLITUDE: .018, RUN_TAIL_AMPLITUDE: .026, HEAD_LAG: .045,
     ARM_AMPLITUDE: .075, RUN_ARM_AMPLITUDE: .10, GAZE_DISTANCE: 1.0,
+    STUDY_GAZE_DOWN: 6, STUDY_GAZE_INWARD: 2.5, STUDY_FAR_GAZE_INWARD: 5, STUDY_HEAD_TILT: .065,
   });
   const STATES = ['REPOSO', 'FELIZ', 'HABLANDO', 'TRISTE', 'SORPRENDIDA', 'CORRIENDO', 'ESTUDIANDO'];
   const LABELS = ['Reposo', 'Feliz', 'Hablando', 'Triste', 'Sorprendida', 'Corriendo', 'Estudiando'];
   const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d', { alpha: false });
-  const assets = new Map(), meta = window.TALLY_ASSETS.manifest.layers;
+  const assets = new Map(), studyEyes=new Map(), meta = window.TALLY_ASSETS.manifest.layers;
   let tailTexture, tailMesh=[],tailSurface,gl,tailProgram,tailBuffer,tailVertices;
   const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reducedQuery.matches, background = '#10182b', automatic = true;
@@ -168,12 +169,12 @@
     const bob = Math.sin(simTime*2.7)*3.1 + Math.sin(simTime*1.13+.6)*1.2;
     advance(bodyY, amount*(bob + reaction + sad*9 + run*Math.sin(simTime*8.3)*2), dt);
     advance(bodyAngle, amount*(Math.sin(simTime*2.1)*.014 - velocity*.055 + sad*.025 + surprised*.018), dt);
-    advance(headAngle, amount*(Math.sin((simTime-C.HEAD_LAG)*2.8)*.010 - bodyAngle.v*.014 + talk*Math.sin(simTime*7.1)*.008 + sad*.025+study*(.025+Math.sin(simTime*2.1)*.009)), dt);
+    advance(headAngle, amount*(Math.sin((simTime-C.HEAD_LAG)*2.8)*.010 - bodyAngle.v*.014 + talk*Math.sin(simTime*7.1)*.008 + sad*.025+study*(C.STUDY_HEAD_TILT+Math.sin(simTime*2.1)*.009)), dt);
     advance(headY, amount*(Math.sin((simTime-.12)*2.7)*.65-bodyY.v*.012+sad*.8), dt);
     advance(arm, amount*(Math.sin(simTime*(3.4+velocity*2.4)+.7)*(C.ARM_AMPLITUDE+velocity*C.RUN_ARM_AMPLITUDE) - happy*.065 + sad*.1 + surprised*.13), dt);
     advance(backArm, amount*(Math.sin(simTime*(3.1+velocity*2.1)+2.2)*(.07+velocity*.10) - surprised*.17), dt);
     advance(star, amount*(Math.sin(simTime*2.6+.9)*.033+happy*.045-surprised*.04), dt);
-    const gaze = study>.3?[Math.sin(simTime*2.5)*.7,2.3]:pointer ?? [Math.sin(simTime*.81)*.65+run*.7,Math.sin(simTime*.61+.9)*.45+sad*.55];
+    const gaze = study>.3?[Math.sin(simTime*2.5)*.55,C.STUDY_GAZE_DOWN]:pointer ?? [Math.sin(simTime*.81)*.65+run*.7,Math.sin(simTime*.61+.9)*.45+sad*.55];
     advance(gazeX, gaze[0]*C.GAZE_DISTANCE, dt); advance(gazeY, gaze[1]*C.GAZE_DISTANCE, dt);
     // Ondas con retraso progresivo + reacción a la aceleración de la pieza anterior.
     tail.forEach((s, i) => {
@@ -226,7 +227,7 @@
     for (const side of ['izquierdo','derecho']) {
       const p=side==='izquierdo'?[372,153]:[453,129];
       pose.set(`ojo_${side}_abierto`,transform(head,p,0,1+surprise*.035,1+surprise*.08-sad*.13));
-      pose.set(`pupila_${side==='izquierdo'?'izquierda':'derecha'}`,transform(pose.get(`ojo_${side}_abierto`),p,0,1,1,gazeX.x*(side==='izquierdo'?1:.7),gazeY.x));
+      pose.set(`pupila_${side==='izquierdo'?'izquierda':'derecha'}`,transform(pose.get(`ojo_${side}_abierto`),p,0,1,1,gazeX.x*(side==='izquierdo'?1:.7)+(side==='izquierdo'?C.STUDY_GAZE_INWARD:-C.STUDY_FAR_GAZE_INWARD)*study,gazeY.x));
     }
   }
   // Los bitmaps se recortan una sola vez al cargar; no hay filtros ni recortes por fotograma.
@@ -235,6 +236,17 @@
     const a=assets.get(name); if (!a) throw new Error(`Falta la pieza ${name}`);
     let m=matrix;if(extra)m=transform(matrix,extra.pivot??meta[`${name}.png`].pivot,extra.angle??0,extra.sx??1,extra.sy??1,extra.dx??0,extra.dy??0);
     ctx.save();ctx.transform(...m);ctx.globalAlpha=clamp(alpha,0,1);ctx.drawImage(a.image,a.x,a.y);ctx.restore();draws++;
+  }
+  function readingEye(side,matrix,alpha){
+    if(alpha<.002)return;
+    const eye=studyEyes.get(side),g=eye.surface.getContext('2d');
+    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,eye.surface.width,eye.surface.height);g.drawImage(eye.sclera,0,0);
+    // Iris original más bajo dentro de su misma silueta. La franja superior
+    // clara permite leer la dirección de la mirada, sin mover sólo el reflejo.
+    const dx=gazeX.x*(side==='izquierdo'?1:.7)+(side==='izquierdo'?C.STUDY_GAZE_INWARD:-C.STUDY_FAR_GAZE_INWARD);
+    g.save();g.translate(eye.pivot[0]+dx,eye.pivot[1]+gazeY.x);g.scale(.85,.82);g.translate(-eye.pivot[0],-eye.pivot[1]);g.drawImage(eye.iris,0,0);g.restore();
+    g.globalCompositeOperation='destination-in';g.drawImage(eye.mask,0,0);g.globalCompositeOperation='source-over';
+    layer(`ojo_lectura_${side}`,matrix,alpha);
   }
   function draw() {
     const started=performance.now();draws=0;updatePose();
@@ -273,10 +285,11 @@
       const closed=blink(side),joy=happy*smooth((stateAge-.19)/.15)*(1-smooth((stateAge-.83)/.2));
       const openAlpha=(1-joy)*(1-smooth((closed-.75)/.2));
       const eyeM=transform(pose.get(eye),p,0,1,Math.max(.08,1-closed*.94));
-      layer(eye,eyeM,openAlpha);
-      const pupilM=transform(eyeM,p,0,1,1,gazeX.x*(side==='izquierdo'?1:.7),gazeY.x);
-      layer(`pupila_${fem}`,pupilM,openAlpha);
-      layer(`brillo_ojo_${side}`,transform(pupilM,p,0,1,1,Math.sin(t*1.9)*.15*amount,0),openAlpha);
+      layer(eye,eyeM,openAlpha*(1-study));
+      const pupilM=transform(eyeM,p,0,1,1,gazeX.x*(side==='izquierdo'?1:.7)+(side==='izquierdo'?C.STUDY_GAZE_INWARD:-C.STUDY_FAR_GAZE_INWARD)*study,gazeY.x);
+      layer(`pupila_${fem}`,pupilM,openAlpha*(1-study));
+      layer(`brillo_ojo_${side}`,transform(pupilM,p,0,1,1,Math.sin(t*1.9)*.15*amount,0),openAlpha*(1-study));
+      readingEye(side,eyeM,openAlpha*study);
       layer(`ojo_${side}_feliz`,head,joy);
       layer(`ojo_${side}_cerrado`,head,(1-joy)*smooth((closed-.65)/.3));
       layer(`parpado_${side}_cansado`,head,sad*.72);
@@ -357,6 +370,27 @@
     off.getContext('2d').drawImage(image,x,y,x1-x,y1-y,0,0,off.width,off.height);
     assets.set(name,{image:off,x,y});
   })).then(async()=>{
+    for(const side of ['izquierdo','derecho']){
+      const fem=side==='izquierdo'?'izquierda':'derecha',original=assets.get(`ojo_${side}_abierto`);
+      const make=()=>Object.assign(document.createElement('canvas'),{width:original.image.width,height:original.image.height});
+      const iris=make(),ig=iris.getContext('2d');
+      for(const name of [`ojo_${side}_abierto`,`pupila_${fem}`,`brillo_ojo_${side}`]){const a=assets.get(name);ig.drawImage(a.image,a.x-original.x,a.y-original.y);}
+      // Máscara del contorno oscuro real, sin incluir el halo de piel del recorte.
+      const w=iris.width,h=iris.height,pixels=ig.getImageData(0,0,w,h).data,core=new Uint8Array(w*h),outside=new Uint8Array(w*h),queue=[];
+      for(let i=0;i<core.length;i++)core[i]=pixels[i*4+3]>128&&pixels[i*4]<190&&pixels[i*4+1]<150?1:0;
+      const enqueue=i=>{if(!core[i]&&!outside[i]){outside[i]=1;queue.push(i);}};
+      for(let x=0;x<w;x++){enqueue(x);enqueue((h-1)*w+x);}for(let y=0;y<h;y++){enqueue(y*w);enqueue(y*w+w-1);}
+      for(let at=0;at<queue.length;at++){const i=queue[at],x=i%w,y=Math.floor(i/w);if(x)enqueue(i-1);if(x<w-1)enqueue(i+1);if(y)enqueue(i-w);if(y<h-1)enqueue(i+w);}
+      const mask=make(),mg=mask.getContext('2d'),shape=mg.createImageData(w,h);
+      for(let i=0;i<core.length;i++)if(!outside[i])shape.data.set([255,255,255,255],i*4);
+      mg.putImageData(shape,0,0);const soft=make(),softContext=soft.getContext('2d');softContext.filter='blur(.4px)';softContext.drawImage(mask,0,0);
+      ig.globalCompositeOperation='destination-in';ig.drawImage(soft,0,0);ig.globalCompositeOperation='source-over';
+      const sclera=make(),sg=sclera.getContext('2d');sg.drawImage(soft,0,0);sg.globalCompositeOperation='source-in';
+      const color=sg.createLinearGradient(0,0,0,sclera.height);color.addColorStop(0,'#eadbfb');color.addColorStop(1,'#b49ad6');sg.fillStyle=color;sg.fillRect(0,0,sclera.width,sclera.height);
+      const surface=make(),pivot=meta[`ojo_${side}_abierto.png`].pivot;
+      studyEyes.set(side,{iris,sclera,surface,mask:soft,pivot:[pivot[0]-original.x,pivot[1]-original.y]});
+      assets.set(`ojo_lectura_${side}`,{image:surface,x:original.x,y:original.y});
+    }
     const bookSource=new Image();bookSource.src=window.TALLY_ASSETS.book;await bookSource.decode();
     bookImage=document.createElement('canvas');bookImage.width=368;bookImage.height=246;
     bookImage.getContext('2d').drawImage(bookSource,0,0,368,246);
