@@ -1,27 +1,36 @@
 {
   "phase": 2,
   "status": "passed",
-  "decodedFrames": 576,
+  "decodedFrames": 588,
   "fps": 60,
-  "durationSeconds": 9.6,
+  "durationSeconds": 9.8,
   "width": 1000,
   "height": 600,
+  "studyClip": {
+    "decodedFrames": 300,
+    "fps": 60,
+    "durationSeconds": 5
+  },
   "files": {
     "puppet.js": {
-      "bytes": 27828,
-      "sha256": "fb537c811969478efa23573308cffe55f34a80ba1395d2b59d31035655cf7d87"
+      "bytes": 31522,
+      "sha256": "49f012088b694d8835e241e7a4ec1b6993c770faa942976d2bbdcecfaba58ad3"
     },
     "template.html": {
-      "bytes": 4360,
-      "sha256": "f30ca1aa1ce1cc7057e09593a8260d30a44c2c881801d80fc3e05f0725489a0f"
+      "bytes": 4464,
+      "sha256": "8e4a24bcaf0cbb6578974886bb965b9b63498c3623424ac551e0efac834a11dd"
     },
     "tally-motion.html": {
-      "bytes": 2630290,
-      "sha256": "dbbb3e309a0908d6166f1bc9994ffe5b5a14eaf315f79319e9fb800e1c7eadc1"
+      "bytes": 5888322,
+      "sha256": "fe67fc110122d2de94b6bda888c28506c9c1dad576fe40e3ef48efed0e9ef0ac"
     },
     "exports/tally-movimiento.mp4": {
-      "bytes": 693126,
-      "sha256": "e08f02ae4fcaa7ed164cba38df057151071e17b4fcf46f5b0200e0292f938220"
+      "bytes": 738808,
+      "sha256": "c777ce17dbc89c53c93231ecba9e96a3ab5932bb2eef656ffd71145efcc66a5b"
+    },
+    "exports/tally-estudiando.mp4": {
+      "bytes": 396284,
+      "sha256": "04158d7d84e14a8ceb48d8c6328db7c1cbc48eb862e0bfbc88dc7ff0f6be2fe1"
     }
   }
 }

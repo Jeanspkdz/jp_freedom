@@ -1,0 +1,7 @@
+{
+  "tool": "image_gen.imagegen",
+  "referenceRole": "style_reference_only",
+  "reference": "../../phase-1/source/tally_comet.png",
+  "transparentBackground": true,
+  "prompt": "Create ONLY an isolated open book accessory for the supplied Tally lavender comet mascot (the attached PNG is a STYLE reference, NOT an edit target). Do NOT draw a mascot, face, hands, arms, character, background or text. The book is held upright for reading by a small character behind it: viewer sees the OUTSIDE FRONT AND BACK purple covers as two broad panels forming an open shallow V, with the vertical spine at the center bottom and a narrow cream page block visible along the two upper edges. Slightly asymmetric three-quarter perspective, left panel slightly broader, book opening upwards toward a reader behind it. Shape fits a horizontal 1.5:1 rectangle. Rich luminous painted lavender/purple covers with soft dimensional shading matching Tally's exact soft painterly airbrush look, warm gold trim, one simple small four-point pale gold star embossed on each purple cover, cream pages with thin gold edge light. Curved organic edges, tactile and charming, readable at small size. No lettering or symbols other than those two stars. No detached sparkles. Preserve true transparent alpha around the entire isolated book; no black/white matte, floor, cast ground shadow, halo rectangle or checkerboard. Leave generous transparent margin."
+}
