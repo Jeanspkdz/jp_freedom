@@ -1,0 +1,16 @@
+{
+  "phase": 3,
+  "disposition": "ship",
+  "scope": "full_native_visual_and_integration_review_after_accessibility_recapture",
+  "reviewer": "impeccable_finish_reviewer",
+  "evidence": "Ocho estados capturados en moto g24, componentes de bloqueo, finalización y descansos, fuente 1.3 y movimiento reducido",
+  "findings": [],
+  "conditions": {
+    "identityAndTexture": "preserved",
+    "bookGazeAndHands": "preserved",
+    "authorizedPlacement": "verified",
+    "largeFont": "verified_after_recapture",
+    "reducedMotion": "verified_with_original_font"
+  },
+  "limitations": "Bloqueo revisado mediante componente nativo en instrumentación, no una sesión real de bloqueo del usuario. El APK de lanzamiento se instala y verifica por separado."
+}
