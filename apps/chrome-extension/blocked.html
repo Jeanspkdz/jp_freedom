@@ -46,6 +46,9 @@
         text-align: center;
       }
       .brand { margin-bottom: 22px; font-size: 1.1rem; font-weight: 700; }
+      .tally-companion { display:block; width:180px; height:135px; margin:-12px auto 8px; padding:0; border:0; border-radius:16px; background:transparent; cursor:pointer; }
+      .tally-companion img { display:block; width:100%; height:100%; }
+      .tally-companion:focus-visible { outline:3px solid var(--purple); outline-offset:3px; }
       .blocked-symbol { width: 36px; height: 36px; margin: 0 auto 12px; color: var(--amber); }
       h1 { max-width: 25ch; margin: 0 auto 22px; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.16; letter-spacing: -.025em; }
       p { margin: 0; overflow-wrap: anywhere; }
@@ -73,6 +76,7 @@
     <main>
       <section class="blocked-card" aria-labelledby="blocked-heading">
         <p class="brand">Tally</p>
+        <button id="tally-companion" class="tally-companion" type="button" aria-label="Greet Tally, your comet companion"><img src="illustrations/tally-comet.svg" alt="" width="180" height="135"></button>
         <svg class="blocked-symbol" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="15" stroke="currentColor" stroke-width="2.5"/><path d="m9 9 22 22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
         <h1 id="blocked-heading" tabindex="-1" data-enter data-i="1">This site is blocked during your focus block</h1>
         <div class="blocked-info" data-enter data-i="2">

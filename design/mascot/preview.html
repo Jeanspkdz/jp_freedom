@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tally · Compañero cósmico</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10182b;color:#f2f0ea}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px}main{width:min(850px,100%)}h1{font-size:clamp(26px,5vw,40px);font-weight:550;letter-spacing:-.025em;margin:0 0 8px}p{color:#b4bed8;line-height:1.6;margin:0}#mascot svg{display:block;width:100%;max-height:520px}button,a,select{font:inherit;color:#ffc27a}button,select{border:1px solid #7785a5;background:#18233a;padding:12px 16px;border-radius:12px;cursor:pointer}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #b39ddb;outline-offset:4px}footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:16px}label{display:flex;align-items:center;gap:10px}::selection{background:#47395f;color:#fff}
+</style>
+<main><h1>Tally, tu compañero cósmico.</h1><p>Cola ondulante, aletas independientes y expresiones que responden a cada momento.</p><div id="mascot"><svg data-mood="curious" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title desc">
+  <title id="title">Cometa nadando entre las estrellas</title>
+  <desc id="desc">Un cometa lavanda y ámbar mueve sus aletas y su cola, flota y parpadea. La animación respeta la preferencia de movimiento reducido.</desc>
+  <defs>
+    <linearGradient id="body" x1=".18" y1=".1" x2=".88" y2=".88" gradientUnits="objectBoundingBox">
+      <stop stop-color="#6357B5"/><stop offset=".44" stop-color="#C9B5FF"/><stop offset=".75" stop-color="#f0b7ec"/><stop offset="1" stop-color="#FFF4E0"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="1" y2=".5"><stop stop-color="#7646eb" stop-opacity=".12"/><stop offset=".5" stop-color="#A78CE5"/><stop offset="1" stop-color="#f7c5f5"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b889ff"/><stop offset=".55" stop-color="#efb9ff"/><stop offset="1" stop-color="#fff1b4"/></linearGradient>
+    <linearGradient id="fin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff1ce"/><stop offset=".4" stop-color="#edbcfc"/><stop offset="1" stop-color="#9c68ed"/></linearGradient>
+    <radialGradient id="belly"><stop stop-color="#fff3bc" stop-opacity=".95"/><stop offset="1" stop-color="#fff3bc" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <path id="form" d="M 128,166 C 215,141 283,164 316,186 C 370,165 438,177 470,219 C 506,265 480,311 426,330 C 377,348 326,334 286,339 C 264,342 247,354 247,348 C 250,333 265,322 280,315 C 207,314 143,339 94,377 C 103,324 150,283 194,258 C 142,254 112,264 73,282 C 129,237 190,228 233,211 C 203,184 161,174 128,166 Z"/>
+    <clipPath id="bodyClip"><use href="#form"/></clipPath>
+    <path id="spark" d="M 0,-10 Q 2,-2 9,0 Q 2,2 0,10 Q -2,2 -9,0 Q -2,-2 0,-10"/>
+  </defs>
+  <style>
+    .swimmer{animation:swim 4s ease-in-out infinite;transform-origin:330px 255px}
+    .tail{animation:tail 2s ease-in-out infinite;transform-origin:319px 252px}
+    .near-fin{animation:paddle 2s ease-in-out infinite;transform-origin:357px 292px}
+    .far-fin{animation:paddle 2s ease-in-out -1s infinite;transform-origin:473px 266px}
+    .eyes{animation:blink 6.4s infinite;transform-box:fill-box;transform-origin:center}
+    .twinkle{animation:twinkle 2.6s ease-in-out infinite alternate}
+    .dust{animation:dust 3s linear infinite}
+    @keyframes swim{0%,100%{transform:translate(-7px,5px) rotate(-3deg)}50%{transform:translate(9px,-9px) rotate(3deg)}}
+    @keyframes tail{0%,100%{transform:skewY(-5deg) scaleY(.95)}50%{transform:skewY(5deg) scaleY(1.05)}}
+    @keyframes paddle{0%,100%{transform:rotate(-14deg) scaleY(.9)}50%{transform:rotate(19deg) scaleY(1.08)}}
+    @keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+    @keyframes twinkle{from{opacity:.4;transform:scale(.85)}to{opacity:1;transform:scale(1.08)}}
+    @keyframes dust{0%{transform:translate(20px,-3px);opacity:0}20%{opacity:.8}100%{transform:translate(-35px,8px);opacity:0}}
+    .closed-eyes,.happy-eyes,.quiet-mouth,.study-book,.focus-brows,.sleep-cloud,.sleep-sign,.thought,.achievement{display:none}
+    [data-mood="focused"] .study-book,[data-mood="focused"] .focus-brows,[data-mood="focused"] .quiet-mouth,[data-mood="resting"] .quiet-mouth,[data-mood="sleeping"] .quiet-mouth,[data-mood="sleeping"] .closed-eyes,[data-mood="sleeping"] .sleep-cloud,[data-mood="sleeping"] .sleep-sign,[data-mood="thinking"] .thought{display:inline}
+    [data-mood="focused"] .open-mouth,[data-mood="resting"] .open-mouth,[data-mood="sleeping"] .open-mouth,[data-mood="sleeping"] .eyes{display:none}
+    [data-mood="focused"] .swimmer,[data-mood="sleeping"] .swimmer{animation-duration:7s}
+    [data-mood="focused"] .tail,[data-mood="focused"] .near-fin,[data-mood="focused"] .far-fin,[data-mood="sleeping"] .tail{animation-duration:5s}
+    [data-reaction="wave"] .far-fin{animation:greet .35s ease-in-out 4}
+    [data-reaction="wave"] .happy-eyes,[data-reaction="celebrate"] .happy-eyes,[data-reaction="celebrate"] .achievement{display:inline}
+    [data-reaction="wave"] .eyes,[data-reaction="celebrate"] .eyes{display:none}
+    [data-reaction="celebrate"] .swimmer{animation:celebrate 2.2s ease-in-out 1}
+    [data-reaction="launch"] .swimmer{animation:launch 1.2s ease-in-out 1}
+    [data-paused="true"] *{animation-play-state:paused!important}
+    @keyframes greet{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(26deg)}}
+    @keyframes celebrate{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-24px) rotate(-9deg)}70%{transform:translateY(-10px) rotate(8deg)}}
+    @keyframes launch{0%,100%{transform:translateX(0)}25%{transform:translateX(-12px) rotate(-4deg)}65%{transform:translateX(24px) rotate(3deg)}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <g fill="#dcc4ff" class="dust"><circle cx="100" cy="210" r="2"/><circle cx="144" cy="327" r="2.5"/><circle cx="199" cy="151" r="1.8"/><circle cx="65" cy="310" r="1.5"/></g>
+  <g class="swimmer">
+    <g class="sleep-cloud" fill="#A78CE5" opacity=".7"><ellipse cx="376" cy="345" rx="90" ry="23"/><ellipse cx="320" cy="329" rx="34" ry="22"/><ellipse cx="405" cy="322" rx="45" ry="27"/><ellipse cx="446" cy="338" rx="33" ry="21"/></g>
+    <g class="far-fin"><path d="M 465,266 C 481,224 505,226 510,244 C 515,264 491,287 473,286 Z" fill="url(#fin)" stroke="#ffe8d4" stroke-width="2"/></g>
+    <g class="tail" fill="url(#trail)">
+      <path d="M 335,203 C 275,139 198,126 121,137 C 184,142 230,155 251,179 C 198,193 143,213 106,244 C 181,221 238,237 307,256 Z"/>
+      <path d="M 316,279 C 236,267 149,315 94,377 C 88,404 106,418 143,422 C 111,410 107,398 122,385 C 186,346 250,350 302,328 Z"/>
+      <path d="M 300,229 C 229,203 158,240 73,282 C 126,263 171,269 199,280 C 151,299 126,320 108,345 C 176,306 236,312 304,295 Z" opacity=".8"/>
+    </g>
+    <use href="#form" fill="none" stroke="#ffcda8" stroke-width="10" opacity=".35" filter="url(#glow)"/>
+    <use href="#form" fill="url(#body)" stroke="url(#rim)" stroke-width="2.5"/>
+    <g clip-path="url(#bodyClip)">
+      <ellipse cx="436" cy="304" rx="110" ry="82" fill="url(#belly)"/>
+      <path d="M 125,295 C 236,211 342,260 410,186" fill="none" stroke="#f1c4ff" stroke-width="9" opacity=".2"/>
+      <g fill="#fff0db" opacity=".7"><circle cx="274" cy="226" r="1.8"/><circle cx="301" cy="262" r="1.3"/><circle cx="245" cy="287" r="1.5"/><circle cx="334" cy="210" r="1.5"/><circle cx="188" cy="299" r="1.4"/><circle cx="324" cy="310" r="1"/></g>
+    </g>
+    <g transform="translate(391 214)"><use href="#spark" fill="#fff3b9" transform="scale(1.7)"/><use href="#spark" fill="#ffe4ab" transform="scale(2)" opacity=".45" filter="url(#glow)"/></g>
+    <g class="near-fin"><path d="M 359,289 C 339,257 306,268 311,289 C 316,308 344,310 362,303" fill="url(#fin)" stroke="url(#rim)" stroke-width="2"/></g>
+    <g class="closed-eyes" fill="none" stroke="#2A1B4D" stroke-width="4" stroke-linecap="round"><path d="M383 265 Q395 276 407 260 M447 247 Q457 257 467 242"/></g>
+    <g class="happy-eyes" fill="none" stroke="#2A1B4D" stroke-width="4" stroke-linecap="round"><path d="M383 265 Q395 249 407 260 M447 247 Q457 231 467 242"/></g>
+    <g class="eyes" fill="#341846">
+      <ellipse cx="395" cy="265" rx="13" ry="20" transform="rotate(-19 395 265)"/>
+      <ellipse cx="456" cy="247" rx="11" ry="18" transform="rotate(-19 456 247)"/>
+      <g fill="#fff7f3"><ellipse cx="391" cy="258" rx="4.5" ry="6" transform="rotate(-19 391 258)"/><ellipse cx="453" cy="241" rx="4" ry="5"/></g>
+    </g>
+    <path class="open-mouth" d="M 418,280 Q 436,282 449,269 C 460,305 431,322 418,280 Z" fill="#70244e"/>
+    <path class="open-mouth" d="M 425,299 Q 436,289 449,294 C 444,312 432,312 425,299" fill="#ff809b"/>
+    <path class="quiet-mouth" d="M419 287 Q432 297 444 281" fill="none" stroke="#2A1B4D" stroke-width="3" stroke-linecap="round"/>
+    <g class="focus-brows" stroke="#2A1B4D" stroke-width="3" stroke-linecap="round"><path d="M382 240 L401 244 M444 225 L460 218"/></g>
+    <g class="study-book"><path d="M338 289 Q365 279 390 296 L390 351 Q366 335 338 341 Z" fill="#6357B5" stroke="#C9B5FF" stroke-width="2"/><path d="M390 296 Q418 278 446 286 L446 338 Q417 334 390 351 Z" fill="#473a79" stroke="#C9B5FF" stroke-width="2"/><use href="#spark" transform="translate(416 313) scale(.8)" fill="#FFD08D"/></g>
+    <g class="sleep-sign" fill="none" stroke="#C9B5FF" stroke-width="3" stroke-linecap="round"><path d="M466 184 h8 l-8 8 h8 M482 163 h11 l-11 11 h11 M502 138 h15 l-15 15 h15"/></g>
+    <g class="thought" fill="#FFD08D"><circle cx="484" cy="191" r="3"/><circle cx="497" cy="176" r="4"/><circle cx="513" cy="158" r="6"/></g>
+    <g class="achievement" fill="#FFD08D"><use href="#spark" transform="translate(325 155)"/><use href="#spark" transform="translate(512 253) scale(.8)"/><use href="#spark" transform="translate(393 366) scale(.65)"/></g>
+    <g stroke="#f78b9a" stroke-width="4" stroke-linecap="round"><path d="m 381,291 -2,5 m 9,-6 -2,5 M 470,275 l -1,5 m 7,-8 -1,5"/></g>
+    <g fill="#ffe8ab"><use href="#spark" transform="translate(208 294) scale(.75)"/><use href="#spark" transform="translate(253 263) scale(.45)"/></g>
+    <path d="M 490,206 l 10,-16 m 3,29 17,-6" stroke="#FFD08D" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(131 237)"><use href="#spark" class="twinkle" fill="#ffe7b5"/></g>
+  <g transform="translate(199 369)"><use href="#spark" class="twinkle" fill="#d6b2ff" style="animation-delay:-1.3s" transform="scale(.7)"/></g>
+</svg>
+</div>
+<footer><label>Expresión <select id="mood"><option value="curious">Curioso</option><option value="happy">Feliz</option><option value="thinking">Pensativo</option><option value="focused">Concentrado</option><option value="resting">Descansando</option><option value="sleeping">Durmiendo</option></select></label><button id="greet">Saludar</button><button id="celebrate">Celebrar</button><button id="launch">Acelerar</button><button id="motion" aria-pressed="false">Pausar movimiento</button><a href="cosmic-swimmer.svg" download>Descargar SVG</a></footer></main>
+<script>
+const svg=document.querySelector('#mascot svg');let timer=null,paused=false;
+document.querySelector('#mood').addEventListener('change',event=>{svg.dataset.mood=event.target.value;});
+function react(value,duration){clearTimeout(timer);svg.dataset.reaction=value;timer=setTimeout(()=>delete svg.dataset.reaction,duration);}
+document.querySelector('#greet').addEventListener('click',()=>react('wave',1400));document.querySelector('#celebrate').addEventListener('click',()=>react('celebrate',2200));document.querySelector('#launch').addEventListener('click',()=>react('launch',1200));
+document.querySelector('#motion').addEventListener('click',event=>{paused=!paused;svg.dataset.paused=String(paused);event.target.textContent=paused?'Reanudar movimiento':'Pausar movimiento';event.target.setAttribute('aria-pressed',String(paused));});
+document.addEventListener('visibilitychange',()=>{svg.dataset.paused=String(paused||document.hidden);});
+</script></html>

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:browser": "node test/browser-transition-smoke.mjs"
+    "test:browser": "node test/browser-transition-smoke.mjs",
+    "test:mascot-browser": "node test/browser-mascot-smoke.mjs"
   }
 }
