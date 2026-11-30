@@ -1,5 +1,6 @@
 package com.jp.freedom.ui
 
+import com.jp.freedom.mascot.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -43,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,10 +82,12 @@ internal fun ExistingSessionFollowUp(
     var completeTask by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) {mutableStateOf(false)}
     var clockTick by remember {mutableIntStateOf(0)}
     LaunchedEffect(session?.id,pendingReview?.id) {while(true) {delay(1000);clockTick++}}
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         when {
                 pendingReview?.state == StudySessionState.REST_OFFERED -> {
-                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
+                    TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=144.dp,mood=MascotMood.RESTING,
+                        reaction=if(completeTask) MascotReaction.CELEBRATE else MascotReaction.ACKNOWLEDGE,eventKey="session-reviewed:${pendingReview.id}")
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Review saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("Would you like to take a ${pendingReview.breakDurationMillis / 60_000} minute rest?", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -92,7 +97,8 @@ internal fun ExistingSessionFollowUp(
                 }
                 pendingReview != null -> {
                     val now = remember(clockTick) { clock() }
-                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
+                    TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=156.dp,mood=MascotMood.HAPPY,
+                        reaction=MascotReaction.CELEBRATE,eventKey="session-complete:${pendingReview.id}")
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Session complete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("You studied ${pendingReview.actualMillis / 60_000} min. Add optional notes to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -119,6 +125,10 @@ internal fun ExistingSessionFollowUp(
                 session?.state == StudySessionState.BREAKING -> {
                     val now = remember(clockTick) { clock() }
                     val remainingTime = StudyTimerPolicy.breakRemaining(session, now)
+                    TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=168.dp,
+                        mood=if(remainingTime.seconds<=1) MascotMood.RESTING else MascotMood.SLEEPING,
+                        reaction=if(remainingTime.seconds<=1) MascotReaction.WAKE else null,
+                        eventKey="rest-ending:${session.id}")
                     StatusHero(icon = { Icon(Icons.Filled.PauseCircle, contentDescription = null) }, heading = "Take a break", detail = "Restrictions are paused during your break.")
                     TimerReadout("${remainingTime.toMinutes().toString().padStart(2, '0')}:${(remainingTime.seconds % 60).toString().padStart(2, '0')}", "Break remaining")
                     Button(onClick = onEndBreak, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End rest") }
@@ -126,6 +136,7 @@ internal fun ExistingSessionFollowUp(
                 }
 
         }
+    }
     }
 }
 

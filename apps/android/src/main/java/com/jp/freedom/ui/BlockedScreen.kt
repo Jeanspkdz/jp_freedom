@@ -1,5 +1,6 @@
 package com.jp.freedom.ui
 
+import com.jp.freedom.mascot.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,7 @@ fun BlockedScreen(
     onOpenSettings: () -> Unit,
     onBackToBlockedApp: () -> Unit,
 ) {
+    val entryToken = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val isSiteFilterSetup = reason == BlockedReason.SITE_FILTER_SETUP
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -50,7 +53,9 @@ fun BlockedScreen(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.padding(bottom = 4.dp),
             ) {
-                RitmyMascot(modifier = Modifier.padding(12.dp), size = 112.dp, cheerful = true)
+                TallyMascot(modifier = Modifier.padding(12.dp), size = 144.dp,
+                    mood = if (isSiteFilterSetup) MascotMood.THINKING else MascotMood.FOCUSED,
+                    reaction = MascotReaction.LAUNCH, eventKey = "blocked-entry:$entryToken")
             }
             Spacer(Modifier.height(20.dp))
             Text(
