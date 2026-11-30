@@ -149,7 +149,7 @@ internal fun SessionWorkspace(
                         SessionRow(Icons.Outlined.Public,"Uncategorized","Continue without a focus area",selected=area==null) {areaId=null;panel=SessionPanel.NONE}
                         focusAreas.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Public,choice.name,"Focus area",selected=areaId==choice.id) {areaId=choice.id;panel=SessionPanel.NONE}}
                     }
-                    if(focusAreas.isEmpty()) Text("Add up to two focus areas in Settings.",color=CosmicMuted,fontSize=12.sp)
+                    if(focusAreas.isEmpty()) Text("Add focus areas in Settings.",color=CosmicMuted,fontSize=12.sp)
                 }
                 SessionPanel.CREATE_TASK->SessionSheet("ONE CLEAR INTENTION","Create task","Give your next step a little direction.",{panel=SessionPanel.TASK},dismissible=!savingTask,actions={
                     CosmicPrimaryButton(if(savingTask) "Saving…" else "Create and select",taskTitle.isNotBlank()&&!savingTask,shimmer=false,tag="create-session-task") {

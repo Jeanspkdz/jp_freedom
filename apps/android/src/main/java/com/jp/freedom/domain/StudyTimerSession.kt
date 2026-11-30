@@ -183,13 +183,10 @@ object StudyTimerPolicy {
 data class FocusArea(val id: String, val name: String)
 
 object FocusAreaPolicy {
-    const val MAX_AREAS = 2
-
     fun prepare(areas: List<FocusArea>): List<FocusArea> = areas.asSequence()
         .map { it.copy(name = it.name.trim()) }
         .filter { it.id.isNotBlank() && it.name.isNotBlank() }
         .distinctBy { it.name.lowercase() }
-        .take(MAX_AREAS)
         .toList()
 }
 

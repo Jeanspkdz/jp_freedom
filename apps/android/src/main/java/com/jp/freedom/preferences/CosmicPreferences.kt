@@ -81,7 +81,7 @@ internal fun CosmicPreferences(
                                 PreferenceDivider()
                                 SettingsItem(Icons.Outlined.Coffee,"Break duration","A moment to reset","${settings.breakMinutes} min") { page = PreferencesPage.BREAK }
                                 PreferenceDivider()
-                                SettingsItem(Icons.Outlined.AutoAwesome,"Focus areas","Your personal priorities","${focusAreas.size} of 2") { page = PreferencesPage.AREAS }
+                                SettingsItem(Icons.Outlined.AutoAwesome,"Focus areas","Your personal priorities","${focusAreas.size} areas") { page = PreferencesPage.AREAS }
                             }
                             Spacer(Modifier.height(9.dp))
                             SettingsSection("Digital protection") {

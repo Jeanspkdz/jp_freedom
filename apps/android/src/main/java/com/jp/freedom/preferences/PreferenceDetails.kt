@@ -77,14 +77,14 @@ internal fun FocusAreaPreferences(areas: List<FocusArea>,onChange: (List<FocusAr
     var name by rememberSaveable { mutableStateOf("") }
     fun add() {
         val clean = name.trim()
-        if (clean.isNotEmpty() && areas.size<FocusAreaPolicy.MAX_AREAS && areas.none { it.name.equals(clean,true) }) {
+        if (clean.isNotEmpty() && areas.none { it.name.equals(clean,true) }) {
             onChange(FocusAreaPolicy.prepare(areas+FocusArea(java.util.UUID.randomUUID().toString(),clean))); name=""
         }
     }
     PreferenceDetailLayout("Focus areas","Give your time a sense of direction.",actions = {
-        if (areas.size<2) PreferencePrimaryButton("Add focus area",name.isNotBlank() && areas.none {it.name.equals(name.trim(),true)}) {add()}
+        PreferencePrimaryButton("Add focus area",name.isNotBlank() && areas.none {it.name.equals(name.trim(),true)}) {add()}
     }) {
-    PreferenceStatus("${areas.size} of 2 areas",PrefLavender)
+    PreferenceStatus("${areas.size} areas",PrefLavender)
     SettingsGroup {
         if (areas.isEmpty()) Column(Modifier.padding(18.dp)) { PreferenceCaption("No focus areas yet. Add your first priority below.") }
         areas.forEachIndexed { index,area ->
@@ -96,10 +96,8 @@ internal fun FocusAreaPreferences(areas: List<FocusArea>,onChange: (List<FocusAr
             }
         }
     }
-    if (areas.size<2) {
-        CosmicTextInput(name,{name=it.take(40)},"New focus area",onDone = {add()})
-        if (name.isNotBlank() && areas.any { it.name.equals(name.trim(),true) }) Text("This focus area already exists.",color = PrefRose,style = MaterialTheme.typography.bodySmall)
-    } else PreferenceCaption("You can keep up to two focus areas. Remove one to make room for another.")
+    CosmicTextInput(name,{name=it.take(40)},"New focus area",onDone = {add()})
+    if (name.isNotBlank() && areas.any { it.name.equals(name.trim(),true) }) Text("This focus area already exists.",color = PrefRose,style = MaterialTheme.typography.bodySmall)
     }
 }
 
