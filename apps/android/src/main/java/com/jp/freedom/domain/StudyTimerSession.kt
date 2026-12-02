@@ -69,7 +69,9 @@ object StudyTimerPolicy {
         Duration.ofMillis((session.durationMillis - Duration.between(session.startedAt, now).toMillis()).coerceAtLeast(0))
 
     fun finishIfDue(session: StudyTimerSession, now: Instant): StudyTimerSession? =
-        if (session.state == StudySessionState.ACTIVE && !now.isBefore(session.startedAt.plusMillis(session.durationMillis))) finish(session, now) else null
+        if (session.state == StudySessionState.ACTIVE && !now.isBefore(session.startedAt.plusMillis(session.durationMillis))) {
+            finish(session, session.startedAt.plusMillis(session.durationMillis))
+        } else null
 
     fun stop(session: StudyTimerSession, now: Instant): StudyTimerSession = finish(session, now)
 

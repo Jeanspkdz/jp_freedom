@@ -25,7 +25,7 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class SessionPanel {NONE,DURATION,APPS,TASK,AREA,CREATE_TASK,CONFIRM}
+private enum class SessionPanel {NONE,DURATION,APPS,TASK,AREA,CREATE_TASK,CONFIRM,END_CONFIRM}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +84,7 @@ internal fun SessionWorkspace(
     var tick by remember {mutableIntStateOf(0)}
     LaunchedEffect(session?.id,session?.state) {while(session?.state==StudySessionState.ACTIVE) {delay(1000);tick++}}
     val now=remember(tick,session?.id) {clock()}
-    LaunchedEffect(session?.id,pendingReview?.id) {if(session!=null||pendingReview!=null) panel=SessionPanel.NONE}
+    LaunchedEffect(session?.id,pendingReview?.id,session?.state) {if(session!=null||pendingReview!=null) panel=SessionPanel.NONE}
     CosmicTheme {
         Box(Modifier.fillMaxSize().background(CosmicNight).cosmicParallax(interaction)) {
             CosmicBackground(Modifier.fillMaxSize(),style=style,interaction=interaction)
@@ -97,7 +97,7 @@ internal fun SessionWorkspace(
                 },label="Focus journey") {destination->
                     when(destination) {
                         "follow-up"->ExistingSessionFollowUp(session,pendingReview,onBack,onResumeSession,onReview,onStartRest,onSkipRest,onEndBreak,clock,focusAreas.firstOrNull { it.id == pendingReview?.focusAreaId }?.name)
-                        "active"->session?.let {active->ActiveFocusSession(active,now,focusAreas,accessibilityEnabled,onStop,onBack)}
+                        "active"->session?.let {active->ActiveFocusSession(active,now,focusAreas,accessibilityEnabled,{panel=SessionPanel.END_CONFIRM},onBack)}
                         else->Column(Modifier.fillMaxSize().padding(horizontal=24.dp)) {
                             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 SessionHeading("A MOMENT FOR YOURSELF","Find your focus.","Leave the noise behind.\nMake this time yours.")
@@ -207,6 +207,30 @@ internal fun SessionWorkspace(
                     if(notificationPermissionDenied) Text("Notification permission is needed to start this session. Enable notifications and try again.",color=MaterialTheme.colorScheme.error,fontSize=12.sp)
                     startError?.let {Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp)}
                 }
+                SessionPanel.END_CONFIRM->session?.takeIf { it.state==StudySessionState.ACTIVE }?.let { active ->
+                    val elapsed=Duration.between(active.startedAt,now).coerceIn(Duration.ZERO,Duration.ofMillis(active.durationMillis))
+                    val remaining=StudyTimerPolicy.remaining(active,now)
+                    val taskLabels=active.sessionTaskSnapshots().map { it.title }.filter(String::isNotBlank)
+                    SessionSheet("SESSION IN PROGRESS","End this session early","Your timer is still running. Confirm when you are ready to finish and review the time you have studied.",{panel=SessionPanel.NONE},actions={
+                        CosmicPrimaryButton("End & review",shimmer=false,tag="confirm-end-session") {
+                            panel=SessionPanel.NONE
+                            onStop()
+                        }
+                        SessionCancel("Keep studying") {panel=SessionPanel.NONE}
+                    }) {
+                        SessionGlass {
+                            SummaryRow("Elapsed",clockLabel(elapsed));SessionDivider()
+                            SummaryRow("Remaining",clockLabel(remaining));SessionDivider()
+                            SummaryRow("Started",active.startedAt.atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",java.util.Locale.getDefault())));SessionDivider()
+                            SummaryRow("Focus area",focusAreas.firstOrNull { it.id==active.focusAreaId }?.name ?: "No focus area")
+                            if(taskLabels.isEmpty()) {
+                                SessionDivider();SummaryRow("Tasks","No task selected")
+                            } else taskLabels.forEachIndexed {index,label->
+                                SessionDivider();SummaryRow(if(index==0) "Tasks" else "",label)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -221,7 +245,7 @@ private fun SummaryRow(label:String,value:String) {
 }
 
 @Composable
-private fun ActiveFocusSession(session:StudyTimerSession,now:Instant,areas:List<FocusArea>,protected:Boolean,onStop:()->Unit,onBack:()->Unit) {
+private fun ActiveFocusSession(session:StudyTimerSession,now:Instant,areas:List<FocusArea>,protected:Boolean,onRequestEnd:()->Unit,onBack:()->Unit) {
     val remaining=StudyTimerPolicy.remaining(session,now)
     val elapsed=Duration.ofMillis((session.durationMillis-remaining.toMillis()).coerceAtLeast(0))
     Column(Modifier.fillMaxSize().padding(horizontal=24.dp)) {
@@ -246,7 +270,7 @@ private fun ActiveFocusSession(session:StudyTimerSession,now:Instant,areas:List<
             }
         }
         Column(Modifier.padding(top=10.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            CosmicPrimaryButton("End and review",shimmer=false,tag="end-focus-session",onClick=onStop)
+            CosmicPrimaryButton("End and review",shimmer=false,tag="end-focus-session",onClick=onRequestEnd)
             SessionCancel("Back to home",onClick=onBack)
         }
     }
