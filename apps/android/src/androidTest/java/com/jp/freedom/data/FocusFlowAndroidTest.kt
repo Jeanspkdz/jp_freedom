@@ -380,8 +380,8 @@ class FocusFlowAndroidTest {
             ).copy(taskId = task.id, state = StudySessionState.BREAKING)
             repository.saveStudySession(session)
 
-            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(title = "Changed")))
-            assertEquals("Review notes", repository.tasks().single().title)
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(task.copy(title = "Changed")))
+            assertEquals("Changed", repository.tasks().single().title)
         } finally {
             context.deleteDatabase("jp-freedom.db")
         }
@@ -433,7 +433,7 @@ class FocusFlowAndroidTest {
             assertEquals("English", area.name)
 
             SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("jp-freedom.db"), null).use { db ->
-                assertEquals(26, db.version)
+                assertEquals(27, db.version)
                 db.query("focus_areas", arrayOf("id", "name", "position"), null, null, null, null, null).use { cursor ->
                     assertEquals(1, cursor.count)
                     assertEquals(setOf("id", "name", "position"), (0 until cursor.columnCount).map { cursor.getColumnName(it) }.toSet())
@@ -441,6 +441,10 @@ class FocusFlowAndroidTest {
                 db.query("study_sessions", arrayOf("focus_area_id"), "id = ?", arrayOf("session-1"), null, null, null).use { cursor ->
                     assertEquals(true, cursor.moveToFirst())
                     assertEquals(area.id, cursor.getString(0))
+                }
+                db.query("study_sessions", arrayOf("completed_task_ids_json"), "id = ?", arrayOf("session-1"), null, null, null).use { cursor ->
+                    assertEquals(true, cursor.moveToFirst())
+                    assertEquals("[]", cursor.getString(0))
                 }
             }
         } finally {

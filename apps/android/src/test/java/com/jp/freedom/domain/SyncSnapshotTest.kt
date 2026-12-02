@@ -205,6 +205,26 @@ class SyncSnapshotTest {
         assertEquals(listOf("same-id-phone-copy"), keepPhone.snapshot.studyHistory.map { it.id })
     }
 
+    @Test
+    fun olderReviewedSessionEchoCannotEraseSavedTaskOutcomes() {
+        val local = historySession("reviewed", "Read").copy(
+            note = "Finished the reading",
+            selectedTasks = listOf(SessionTaskSnapshot("read", "Read"), SessionTaskSnapshot("practice", "Practice")),
+            completedTaskIds = setOf("read"),
+        )
+        val olderRemoteEcho = local.copy(completedTaskIds = emptySet())
+
+        val merged = SyncSnapshotReconciler.merge(
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(olderRemoteEcho)),
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(local)),
+            pendingPaths = emptySet(),
+        ).snapshot.studyHistory.single()
+
+        assertEquals(setOf("read"), merged.completedTaskIds)
+        assertEquals(local.selectedTasks, merged.selectedTasks)
+        assertEquals("Finished the reading", merged.note)
+    }
+
     private fun historySession(id: String, task: String) = StudyTimerSession(
         id = id,
         taskName = task,

@@ -222,6 +222,7 @@ object SyncSnapshotReconciler {
     private fun preserveMissingAttribution(remote: StudyTimerSession, local: StudyTimerSession) = remote.copy(
         focusAreaId = remote.focusAreaId ?: local.focusAreaId,
         selectedTasks = remote.selectedTasks ?: local.selectedTasks,
+        completedTaskIds = remote.completedTaskIds.ifEmpty { local.completedTaskIds },
     )
 
     private fun preserveMissingAttribution(remote: SharedStudySession, local: SharedStudySession) = remote.copy(

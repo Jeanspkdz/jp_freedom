@@ -41,6 +41,7 @@ internal fun SessionWorkspace(
     onResumeSession: () -> Unit,
     onOpenFocusAreaSettings: () -> Unit,
     onReview: (String, Boolean) -> Unit,
+    onReviewTasks: ((String, Set<String>) -> Unit)? = null,
     onStartRest: () -> Unit = {},
     onSkipRest: () -> Unit = {},
     onEndBreak: () -> Unit,
@@ -96,7 +97,7 @@ internal fun SessionWorkspace(
                     (fadeIn(tween(if(reduced) 0 else 450))+scaleIn(tween(if(reduced) 0 else 500),initialScale=.98f)) togetherWith fadeOut(tween(if(reduced) 0 else 250))
                 },label="Focus journey") {destination->
                     when(destination) {
-                        "follow-up"->ExistingSessionFollowUp(session,pendingReview,onBack,onResumeSession,onReview,onStartRest,onSkipRest,onEndBreak,clock,focusAreas.firstOrNull { it.id == pendingReview?.focusAreaId }?.name)
+                        "follow-up"->ExistingSessionFollowUp(session,pendingReview,onBack,onResumeSession,onReview,onStartRest,onSkipRest,onEndBreak,clock,focusAreas.firstOrNull { it.id == pendingReview?.focusAreaId }?.name,onReviewTasks)
                         "active"->session?.let {active->ActiveFocusSession(active,now,focusAreas,accessibilityEnabled,{panel=SessionPanel.END_CONFIRM},onBack)}
                         else->Column(Modifier.fillMaxSize().padding(horizontal=24.dp)) {
                             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {

@@ -179,4 +179,29 @@ class SyncSnapshotCodecTest {
 
         assertEquals(snapshot, SyncSnapshotCodec.decode(SyncSnapshotCodec.encode(snapshot)))
     }
+
+    @Test
+    fun reviewedTaskOutcomesSurviveTheSyncContract() {
+        val session = StudyTimerSession(
+            id = "review-outcomes", taskName = "Read", durationMillis = 3_600_000,
+            startedAt = Instant.parse("2026-11-05T10:00:00Z"),
+            endedAt = Instant.parse("2026-11-05T10:17:23Z"),
+            actualMillis = 1_043_000, state = StudySessionState.REVIEWED,
+            focusAreaId = "math", note = "Finished the first part",
+            selectedTasks = listOf(
+                com.jp.freedom.domain.SessionTaskSnapshot("read", "Read"),
+                com.jp.freedom.domain.SessionTaskSnapshot("practice", "Practice"),
+            ),
+            completedTaskIds = setOf("read"),
+        )
+        val payload = SyncSnapshotCodec.encode(
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(session)),
+        )
+
+        val restored = SyncSnapshotCodec.decode(payload).studyHistory.single()
+
+        assertEquals(session, restored)
+        assertEquals(setOf("read"), payload.getJSONArray("studyHistory").getJSONObject(0)
+            .getJSONArray("completedTaskIds").let { values -> (0 until values.length()).map(values::getString).toSet() })
+    }
 }
