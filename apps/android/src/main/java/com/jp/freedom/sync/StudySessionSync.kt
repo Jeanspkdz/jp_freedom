@@ -151,6 +151,7 @@ internal class StudySessionSync(context: Context) {
         put("selectedTasks", org.json.JSONArray().apply {
             session.sessionTaskSnapshots().forEach { task -> put(JSONObject().put("taskId", task.taskId).put("title", task.title)) }
         })
+        put("completedTaskIds", org.json.JSONArray(session.completedTaskIds.sorted()))
     }.toString()
 
     private fun preserveLocalAttribution(remote: StudyTimerSession, local: StudyTimerSession): StudyTimerSession {
