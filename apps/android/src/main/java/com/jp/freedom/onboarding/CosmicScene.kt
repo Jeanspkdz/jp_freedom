@@ -55,7 +55,7 @@ internal fun CosmicScene(step: Int, minutes: Int, areas: List<FocusArea>, time: 
     areas.forEach { area ->
         if (area.id !in areaTones) {
             val occupied = areas.filter { it.id != area.id }.mapNotNull { areaTones[it.id] }
-            areaTones[area.id] = (0..1).first { it !in occupied }
+            areaTones[area.id] = (0..1).firstOrNull { it !in occupied } ?: (areaTones.size % textures.size)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

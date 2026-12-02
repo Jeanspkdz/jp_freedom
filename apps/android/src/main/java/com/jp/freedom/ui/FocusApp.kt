@@ -47,6 +47,7 @@ import com.jp.freedom.enforcement.FocusAccessibilityService
 import com.jp.freedom.enforcement.FocusPolicy
 import com.jp.freedom.enforcement.PolicyAlarmScheduler
 import com.jp.freedom.enforcement.SiteFilterVpnService
+import com.jp.freedom.focus.PhoneProtections
 import com.jp.freedom.domain.BlocklistValidation
 import com.jp.freedom.sync.AndroidSyncJobService
 import com.jp.freedom.sync.SyncConfiguration
@@ -78,7 +79,7 @@ private data class TimerStartRequest(
     val duration: Duration,
     val allowedAppsList: AllowedAppsList,
     val focusAreaId: String?,
-    val task: Task?,
+    val tasks: List<Task>,
 )
 
 @Composable
@@ -121,14 +122,26 @@ fun FocusApp(
     var editingAllowedAppsList by remember { mutableStateOf<AllowedAppsList?>(null) }
     var dailyReviewDate by remember { mutableStateOf(requestedDailyReviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()) }
     var dailyReviewReminderTime by remember { mutableStateOf(com.jp.freedom.enforcement.DailyReviewReminder.time(context).toString()) }
-    val studyTimerController = remember(repository) { StudyTimerController(repository) }
+    val studyTimerController = remember(repository, context) {
+        StudyTimerController(repository, canStartSession = { phoneProtections(context).ready })
+    }
     var queuedTimerStart by remember { mutableStateOf<TimerStartRequest?>(null) }
     var timerStartBusy by remember { mutableStateOf(false) }
     var timerStartError by remember { mutableStateOf<String?>(null) }
-    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, task: Task?) {
+    var missingProtections by remember { mutableStateOf(emptyList<String>()) }
+    fun requirePhoneProtections(): Boolean {
+        val missing = phoneProtections(context).missing
+        if (missing.isEmpty()) return true
+        missingProtections = missing
+        timerStartBusy = false
+        timerStartError = "Enable all phone protections in Settings before starting a session."
+        return false
+    }
+    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, tasks: List<Task>) {
+        if (!requirePhoneProtections()) return
         scope.launch {
             try {
-                val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
+                val started = withContext(Dispatchers.IO) { studyTimerController.startWithTasks(duration, allowedAppsList, focusAreaId, tasks) }
                 if (started != null) {
                     studySession = started
                     pendingReview = null
@@ -137,6 +150,7 @@ fun FocusApp(
                     PolicyAlarmScheduler.broadcastRecheck(context)
                     page = AppPage.STUDY_TIMER
                 } else {
+                    if (!requirePhoneProtections()) return@launch
                     studySession = withContext(Dispatchers.IO) { repository.activeStudySession() }
                     pendingReview = withContext(Dispatchers.IO) { repository.pendingStudyReview() }
                     timerStartError = if(studySession == null && pendingReview == null) "Couldn't start your session. Please try again." else null
@@ -155,21 +169,26 @@ fun FocusApp(
     var notificationPermissionDenied by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationPermissionDenied = !granted
-        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.task) }
+        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.tasks) }
         else if (queuedTimerStart != null) {
             timerStartBusy = false
             timerStartError = "Notification permission is needed to start this session. Enable notifications and try again."
         }
         queuedTimerStart = null
     }
-    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = start@{ duration, allowedAppsList, focusAreaId, task ->
+    val startTimer: (Duration, AllowedAppsList, String?, List<Task>) -> Unit = start@{ duration, allowedAppsList, focusAreaId, tasks ->
         if(timerStartBusy) return@start
         timerStartBusy = true
         timerStartError = null
+        val protections = phoneProtections(context)
+        if (!protections.appBlocking || !protections.websiteProtection || !protections.timerReliability) {
+            requirePhoneProtections()
+            return@start
+        }
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, task)
+            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, tasks)
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else persistTimerStart(duration, allowedAppsList, focusAreaId, task)
+        } else persistTimerStart(duration, allowedAppsList, focusAreaId, tasks)
     }
     val notificationsAllowed = (Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
@@ -433,9 +452,10 @@ fun FocusApp(
                 }
             },
             onFocusAreasChange = { updated ->
-                focusAreas = updated
                 scope.launch {
-                    withContext(Dispatchers.IO) { repository.saveFocusAreas(updated) }
+                    val saved = withContext(Dispatchers.IO) { repository.saveFocusAreas(updated) }
+                    focusAreas = withContext(Dispatchers.IO) { repository.focusAreas() }
+                    if (!saved) android.widget.Toast.makeText(context, "Move tasks to another focus area before removing this one.", android.widget.Toast.LENGTH_LONG).show()
                     refreshVersion++
                 }
             },
@@ -615,10 +635,11 @@ fun FocusApp(
                     }
                 }
             },
-            onReview = { note, completeTask ->
+            onReview = { _, _ -> },
+            onReviewTasks = { note, completedTaskIds ->
                 scope.launch {
                     val reviewed = withContext(Dispatchers.IO) {
-                        studyTimerController.review(note, completeTask, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
+                        studyTimerController.review(note, completedTaskIds, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
                     }
                     tasks = withContext(Dispatchers.IO) { repository.tasks() }
                     com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)
@@ -704,6 +725,23 @@ fun FocusApp(
         )
     }
 
+    if (missingProtections.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { missingProtections = emptyList() },
+            title = { Text("Enable phone protections") },
+            text = { Text("Turn on all protections before starting your timer:\n\n" + missingProtections.joinToString("\n") + "\n\nReturn to your timer and confirm again when everything is enabled.") },
+            confirmButton = {
+                Button(onClick = {
+                    missingProtections = emptyList()
+                    page = AppPage.SETTINGS
+                }) { Text("Open Settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = { missingProtections = emptyList() }) { Text("Not yet") }
+            },
+        )
+    }
+
     syncState.fieldConflicts.firstOrNull()?.let { conflict ->
         AlertDialog(
             onDismissRequest = {},
@@ -739,6 +777,15 @@ private data class PlannerSnapshot(
     val pendingReview: StudyTimerSession?,
     val studySessions: List<StudyTimerSession>,
     val focusAreas: List<FocusArea>,
+)
+
+private fun phoneProtections(context: Context) = PhoneProtections(
+    appBlocking = isAccessibilityServiceEnabled(context),
+    websiteProtection = SiteFilterVpnService.isRunning() && android.net.VpnService.prepare(context) == null,
+    timerReliability = canScheduleExactAlarms(context),
+    notifications = (Build.VERSION.SDK_INT < 33 ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled(),
 )
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {

@@ -17,7 +17,7 @@ internal class StudySessionSync(context: Context) {
     fun reviewConflicts(api: SyncApiClient, repository: FocusRepository): List<StudyReviewConflict> {
         val remoteById = api.getStudyHistory().associateBy { it.id }
         return repository.studySessions().mapNotNull { local ->
-            val remote = remoteById[local.id]
+            val remote = remoteById[local.id]?.let { preserveMissingAttribution(it, local) }
             if (remote != null && local.state == StudySessionState.REVIEWED &&
                 remote.state == StudySessionState.REVIEWED && fingerprint(local) != fingerprint(remote)) {
                 StudyReviewConflict(local, remote)
@@ -41,7 +41,7 @@ internal class StudySessionSync(context: Context) {
         val localIds = localHistory.mapTo(mutableSetOf()) { it.id }
         val remoteById = remoteHistory.associateBy { it.id }
         val reviewConflict = localHistory.firstOrNull { local ->
-            val serverCopy = remoteById[local.id]
+            val serverCopy = remoteById[local.id]?.let { preserveMissingAttribution(it, local) }
             serverCopy != null && local.state == StudySessionState.REVIEWED
                 && serverCopy.state == StudySessionState.REVIEWED
                 && fingerprint(local) != fingerprint(serverCopy)
@@ -59,7 +59,9 @@ internal class StudySessionSync(context: Context) {
         val remote = api.getStudySession()
         val local = repository.activeStudySession() ?: repository.pendingStudyReview()
             ?: repository.studySessions().firstOrNull()
-        val server = remote.session
+        val server = remote.session?.let { remoteSession ->
+            local?.takeIf { it.id == remoteSession.id }?.let { preserveLocalAttribution(remoteSession, it) } ?: remoteSession
+        }
         val lastId = preferences.getString("id", null)
         val lastFingerprint = preferences.getString("fingerprint", null)
 
@@ -145,5 +147,26 @@ internal class StudySessionSync(context: Context) {
         put("outcome", session.outcome?.name); put("note", session.note); put("remaining", session.remaining)
         put("breakStartedAt", session.breakStartedAt?.toString()); put("breakDurationMillis", session.breakDurationMillis)
         put("nextTask", session.nextTask); put("focusAreaId", session.focusAreaId)
+        put("taskId", session.taskId)
+        put("selectedTasks", org.json.JSONArray().apply {
+            session.sessionTaskSnapshots().forEach { task -> put(JSONObject().put("taskId", task.taskId).put("title", task.title)) }
+        })
+        put("completedTaskIds", org.json.JSONArray(session.completedTaskIds.sorted()))
     }.toString()
+
+    private fun preserveLocalAttribution(remote: StudyTimerSession, local: StudyTimerSession): StudyTimerSession {
+        val localTasks = local.selectedTasks ?: local.sessionTaskSnapshots().takeIf { it.isNotEmpty() }
+        val firstTask = localTasks?.firstOrNull()
+        return remote.copy(
+            taskId = firstTask?.taskId ?: local.taskId ?: remote.taskId,
+            taskName = firstTask?.title ?: local.taskName,
+            focusAreaId = local.focusAreaId ?: remote.focusAreaId,
+            selectedTasks = localTasks ?: remote.selectedTasks,
+        )
+    }
+
+    private fun preserveMissingAttribution(remote: StudyTimerSession, local: StudyTimerSession): StudyTimerSession = remote.copy(
+        focusAreaId = remote.focusAreaId ?: local.focusAreaId,
+        selectedTasks = remote.selectedTasks ?: local.selectedTasks,
+    )
 }

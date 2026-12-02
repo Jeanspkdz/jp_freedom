@@ -94,6 +94,28 @@ class SyncSnapshotTest {
     }
 
     @Test
+    fun metadataPoorSameIdEchoPreservesLocalSelectionWithoutConflictOrFalseCompetingStart() {
+        val selectedTasks = listOf(SessionTaskSnapshot("read", "Read"), SessionTaskSnapshot("practice", "Practice"))
+        val localActive = SharedStudySession(
+            id = "phone-session", taskName = "Read", startedAt = Instant.parse("2026-11-05T10:00:00Z"),
+            endsAt = Instant.parse("2026-11-05T11:00:00Z"), accessProfile = AccessProfile.ESSENTIALS_ONLY,
+            taskId = "read", focusAreaId = "math", selectedTasks = selectedTasks,
+        )
+        val oldRemoteEcho = localActive.copy(focusAreaId = null, selectedTasks = null)
+
+        val activeResult = SyncSnapshotReconciler.merge(
+            remote = SyncSnapshot(FocusSettings(), DEFAULT_DESKTOP_BLOCKED_DOMAINS, emptyList(), activeStudySession = oldRemoteEcho),
+            local = SyncSnapshot(FocusSettings(), DEFAULT_DESKTOP_BLOCKED_DOMAINS, emptyList(), activeStudySession = localActive),
+            pendingPaths = setOf("activeStudySession"),
+        )
+
+        assertTrue(activeResult.conflictedPaths.isEmpty())
+        assertTrue(activeResult.snapshot.sessionStartCandidates.isEmpty())
+        assertEquals(selectedTasks, activeResult.snapshot.activeStudySession?.selectedTasks)
+        assertEquals("math", activeResult.snapshot.activeStudySession?.focusAreaId)
+    }
+
+    @Test
     fun choosingTheLocalValueDoesNotReopenAResolvedFieldConflict() {
         val previousConflict = SyncFieldConflict("settings.requiredBlockCount", "3", "4")
         val remote = SyncSnapshot(
@@ -181,6 +203,26 @@ class SyncSnapshotTest {
             setOf("studyHistory.same-id.deleted"),
         )
         assertEquals(listOf("same-id-phone-copy"), keepPhone.snapshot.studyHistory.map { it.id })
+    }
+
+    @Test
+    fun olderReviewedSessionEchoCannotEraseSavedTaskOutcomes() {
+        val local = historySession("reviewed", "Read").copy(
+            note = "Finished the reading",
+            selectedTasks = listOf(SessionTaskSnapshot("read", "Read"), SessionTaskSnapshot("practice", "Practice")),
+            completedTaskIds = setOf("read"),
+        )
+        val olderRemoteEcho = local.copy(completedTaskIds = emptySet())
+
+        val merged = SyncSnapshotReconciler.merge(
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(olderRemoteEcho)),
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(local)),
+            pendingPaths = emptySet(),
+        ).snapshot.studyHistory.single()
+
+        assertEquals(setOf("read"), merged.completedTaskIds)
+        assertEquals(local.selectedTasks, merged.selectedTasks)
+        assertEquals("Finished the reading", merged.note)
     }
 
     private fun historySession(id: String, task: String) = StudyTimerSession(

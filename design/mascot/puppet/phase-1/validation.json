@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "phase": 1,
+  "canvas": {
+    "width": 525,
+    "height": 336
+  },
+  "pngFiles": 55,
+  "defaultIndependentPieces": 27,
+  "tailSegments": 8,
+  "looseWisps": 3,
+  "sourceSha256": "26be8f940adf37f858126593ff0e10773064f77419fa03ef7b2693cd34455e59",
+  "sourceUnchanged": true,
+  "changedOpaquePixels": 0,
+  "changedAlphaPixels": 0,
+  "maxPremultipliedChannelDelta": 1.0509803921568732,
+  "maxAlphaDelta": 0,
+  "animationImplemented": false,
+  "androidIntegrationChanged": false
+}

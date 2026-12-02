@@ -10,6 +10,10 @@ import java.time.ZonedDateTime
 enum class StudySessionState { ACTIVE, PENDING_REVIEW, REST_OFFERED, BREAKING, REVIEWED }
 enum class SessionOutcome { FINISHED, NOT_FINISHED }
 
+data class SessionTaskSnapshot(val taskId: String, val title: String)
+
+
+
 data class StudyTimerSession(
     val id: String,
     val taskName: String,
@@ -34,7 +38,14 @@ data class StudyTimerSession(
     val profileName: String = "Essentials only",
     val allowedPackages: Set<String>? = null,
     val accessProfile: AccessProfile = AccessProfile.ESSENTIALS_ONLY,
+    /** Null means the payload predates task snapshots; an empty list is an explicit empty selection. */
+    val selectedTasks: List<SessionTaskSnapshot>? = null,
+    /** Tasks marked complete during this session's saved review. */
+    val completedTaskIds: Set<String> = emptySet(),
 ) {
+    fun sessionTaskSnapshots(): List<SessionTaskSnapshot> = selectedTasks
+        ?: listOfNotNull(taskId?.let { SessionTaskSnapshot(it, taskName) })
+
     companion object {
         fun start(taskName: String, duration: Duration, allowedAppsList: AllowedAppsList, now: Instant) =
             StudyTimerSession(
@@ -60,7 +71,9 @@ object StudyTimerPolicy {
         Duration.ofMillis((session.durationMillis - Duration.between(session.startedAt, now).toMillis()).coerceAtLeast(0))
 
     fun finishIfDue(session: StudyTimerSession, now: Instant): StudyTimerSession? =
-        if (session.state == StudySessionState.ACTIVE && !now.isBefore(session.startedAt.plusMillis(session.durationMillis))) finish(session, now) else null
+        if (session.state == StudySessionState.ACTIVE && !now.isBefore(session.startedAt.plusMillis(session.durationMillis))) {
+            finish(session, session.startedAt.plusMillis(session.durationMillis))
+        } else null
 
     fun stop(session: StudyTimerSession, now: Instant): StudyTimerSession = finish(session, now)
 
@@ -105,6 +118,8 @@ object StudyTimerPolicy {
                 id = session.id,
                 taskName = session.taskName,
                 taskId = session.taskId,
+                focusAreaId = session.focusAreaId,
+                selectedTasks = session.selectedTasks,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,
@@ -120,6 +135,8 @@ object StudyTimerPolicy {
                 id = session.id,
                 taskName = session.taskName,
                 taskId = session.taskId,
+                focusAreaId = session.focusAreaId,
+                selectedTasks = session.selectedTasks,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,
@@ -183,13 +200,10 @@ object StudyTimerPolicy {
 data class FocusArea(val id: String, val name: String)
 
 object FocusAreaPolicy {
-    const val MAX_AREAS = 2
-
     fun prepare(areas: List<FocusArea>): List<FocusArea> = areas.asSequence()
         .map { it.copy(name = it.name.trim()) }
         .filter { it.id.isNotBlank() && it.name.isNotBlank() }
         .distinctBy { it.name.lowercase() }
-        .take(MAX_AREAS)
         .toList()
 }
 

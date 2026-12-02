@@ -39,7 +39,7 @@ internal data class CosmicEnvironmentStyle(
     val parallaxY: Float = 12f,
     val galaxyDepths: List<Float>? = null,
     val galaxyDriftDp: Float = 0f,
-    val asyncTextures: Boolean = false,
+    val asyncTextures: Boolean = true,
     val textureEdge: Int? = null,
     val sharedGalaxyTexture: Boolean = false,
     val nebulaTextureEdge: Int? = null,

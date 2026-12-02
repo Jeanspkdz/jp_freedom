@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tally · Prueba de movimiento</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10182b;color:#fff4e0}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:32px 28px 48px}header{display:flex;align-items:baseline;justify-content:space-between;gap:20px}h1{font-size:28px;line-height:1.25;font-weight:550;letter-spacing:-.025em;margin:0}header p{color:#b4bed8;font-size:14px;margin:0}canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;touch-action:pan-y}#stage{margin:12px -12px 0}#controls{padding-top:18px;border-top:1px solid #34415d}#controls[hidden]{display:none}.states{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;font-size:14px;color:#e5d6ff;background:transparent;border:1px solid #63578a;border-radius:10px;min-height:44px;padding:9px 16px;cursor:pointer;transition:background .15s,color .15s}button:hover{background:#2e2849}button[aria-pressed=true]{background:#c9b5ff;color:#281744;border-color:#c9b5ff}button:focus-visible,input:focus-visible{outline:3px solid #ffd08d;outline-offset:4px}.settings{display:flex;align-items:center;flex-wrap:wrap;gap:24px;margin-top:22px}.speed{display:flex;align-items:center;gap:12px;font-size:14px}.speed input{width:160px;accent-color:#c9b5ff}.settings label{display:flex;gap:8px;align-items:center;color:#d3c9ea;font-size:14px;min-height:44px}.settings input[type=checkbox]{width:18px;height:18px;accent-color:#c9b5ff}output{font-variant-numeric:tabular-nums;min-width:35px}.playback{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:24px}#time{font-variant-numeric:tabular-nums;color:#b4bed8;font-size:13px}#state-name{font-size:14px;color:#c9b5ff;min-width:90px}footer{margin-top:28px;max-width:72ch;color:#b4bed8;font-size:13px;line-height:1.65}footer p{margin:0 0 8px}a{color:#ffd08d;text-underline-offset:4px}::selection{background:#6357b5;color:#fff4e0}input{caret-color:#ffd08d}#loading{color:#d3c9ea;margin:28px 0}@media(max-width:600px){main{padding:24px 16px}header{display:block}header p{margin-top:8px}h1{font-size:24px}#stage{margin:22px -16px 8px}.states{gap:7px}.states button{flex:1 0 29%;padding:8px}.settings{gap:8px 20px}.speed{width:100%}.speed input{flex:1}.playback{gap:10px}footer{margin-top:24px}}@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body><main>
+<header><h1>Tally en movimiento</h1><p>Fase 2 · prueba de 9,8 segundos</p></header>
+<div id="stage"><canvas width="1000" height="600" aria-label="Tally, el cometa lavanda, animado con piezas independientes. Usa los botones para ver cada emoción.">Tu navegador necesita Canvas para mostrar la prueba de Tally.</canvas></div>
+<p id="loading" role="status">Preparando las piezas de Tally…</p>
+<div id="controls" hidden>
+<div class="states" role="group" aria-label="Estado de Tally">
+<button data-state="REPOSO" aria-pressed="true">Reposo</button><button data-state="FELIZ" aria-pressed="false">Feliz</button><button data-state="HABLANDO" aria-pressed="false">Hablando</button><button data-state="TRISTE" aria-pressed="false">Triste</button><button data-state="SORPRENDIDA" aria-pressed="false">Sorprendida</button><button data-state="CORRIENDO" aria-pressed="false">Corriendo</button>
+<button data-state="ESTUDIANDO" aria-pressed="false">Estudiando</button>
+</div>
+<div class="settings">
+<label class="speed" for="speed">Velocidad <input id="speed" type="range" min="0" max="2" step="0.1" value="1"><output id="speed-value" for="speed">1.0×</output></label>
+<label><input id="light" type="checkbox">Fondo claro</label><label><input id="reduced" type="checkbox">Movimiento reducido</label>
+</div>
+<div class="playback"><button id="sequence" aria-pressed="true">Repetir secuencia</button><button id="pause">Pausar</button><span id="state-name" aria-live="polite">Reposo</span><span id="time">0.0 / 9.8 s</span></div>
+</div>
+<footer><p>Prueba los siete estados o deja correr la secuencia completa. Al estudiar, Tally sostiene su libro y sigue las páginas con la mirada. La velocidad controla el nado, la estela y las chispas.</p><p>Este archivo funciona sin internet: incluye todas las piezas. Es una muestra para aprobar el movimiento; todavía no está integrada en la app.</p></footer>
+</main>
+<script>/*ASSETS*/</script>
+<script>/*PUPPET*/</script>
+</body></html>

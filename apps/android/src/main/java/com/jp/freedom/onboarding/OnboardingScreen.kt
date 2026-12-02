@@ -48,8 +48,6 @@ import java.util.UUID
 @Composable
 fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean, onRequestNotifications: () -> Unit, onComplete: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var minutes by rememberSaveable { mutableIntStateOf(repository.settings().studyHoursTargetMinutes) }
     var areas by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(
@@ -72,11 +70,19 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
         saving = true
         try {
             if (!reduced && session) delay(600)
-            withContext(Dispatchers.IO) {
+            val saved = withContext(Dispatchers.IO) {
+                if (!repository.saveFocusAreas(areas)) return@withContext false
                 repository.saveSettings(repository.settings().copy(studyHoursTargetMinutes = minutes))
-                repository.saveFocusAreas(areas)
                 DailyReviewReminder.saveTime(context, time)
                 repository.completeOnboarding()
+                true
+            }
+            if (!saved) {
+                failure = "Move tasks to another focus area before removing this one."
+                areas = withContext(Dispatchers.IO) { repository.focusAreas() }
+                destination = null
+                saving = false
+                return@LaunchedEffect
             }
             onComplete(session)
         } catch (_: Exception) {
@@ -87,10 +93,9 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
     }
     fun addArea() {
         val clean = name.trim()
-        if (areas.size < FocusAreaPolicy.MAX_AREAS && clean.isNotEmpty() && areas.none { it.name.equals(clean, true) }) {
+        if (clean.isNotEmpty() && areas.none { it.name.equals(clean, true) }) {
             areas = FocusAreaPolicy.prepare(areas + FocusArea(UUID.randomUUID().toString(), clean))
             name = ""
-            if (areas.size == FocusAreaPolicy.MAX_AREAS) { keyboard?.hide(); focusManager.clearFocus() }
         }
     }
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
@@ -137,7 +142,7 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                                 }
                             }, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                         }
-                        Text(listOf("A calmer way to study, protect your attention and understand where your time goes.", "How much time would you like to dedicate to focused work each day?", "Create up to two categories to organize your sessions and track your time.", "Choose a time to review your day and reflect on how you spent your time.", "Your space is ready. Make your first moment of focus count.")[page], color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text(listOf("A calmer way to study, protect your attention and understand where your time goes.", "How much time would you like to dedicate to focused work each day?", "Create categories to organize your sessions and track your time.", "Choose a time to review your day and reflect on how you spent your time.", "Your space is ready. Make your first moment of focus count.")[page], color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         when (page) {
                             0 -> SpaceCard {
                                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.FilterCenterFocus, null, tint = colors.secondary); Text("Stay focused on what matters.", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium) }
@@ -158,8 +163,8 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                             }
                             2 -> {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(name, { name = it.take(40) }, Modifier.weight(1f), placeholder = { Text("e.g. English") }, singleLine = true, enabled = areas.size < 2, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addArea() }), shape = RoundedCornerShape(14.dp))
-                                    FilledTonalIconButton(onClick = { addArea() }, enabled = areas.size < 2 && name.isNotBlank() && areas.none { it.name.equals(name.trim(), true) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Add, "Add focus area") }
+                                    OutlinedTextField(name, { name = it.take(40) }, Modifier.weight(1f), placeholder = { Text("e.g. English") }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addArea() }), shape = RoundedCornerShape(14.dp))
+                                    FilledTonalIconButton(onClick = { addArea() }, enabled = name.isNotBlank() && areas.none { it.name.equals(name.trim(), true) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Add, "Add focus area") }
                                 }
                                 areas.forEach { area ->
                                     Surface(color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant), shape = RoundedCornerShape(14.dp)) {
@@ -172,7 +177,7 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
                                     }
                                 }
                                 if (name.isNotBlank() && areas.any { it.name.equals(name.trim(), true) }) Text("This focus area already exists.", color = colors.error, style = MaterialTheme.typography.bodySmall)
-                                Caption("${areas.size} of 2 categories added")
+                                Caption("${areas.size} categories added")
                             }
                             3 -> {
                                 Surface(onClick = { picker = true }, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {

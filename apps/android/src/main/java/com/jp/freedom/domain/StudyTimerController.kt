@@ -20,6 +20,7 @@ enum class StudyTimerDestination { PLANNER, TIMER, REVIEW, BREAK }
 class StudyTimerController(
     private val store: StudySessionStore,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val canStartSession: () -> Boolean = { true },
 ) {
     fun destination(openReviewRequest: Boolean = false): StudyTimerDestination {
         val pending = store.pendingStudyReview()
@@ -40,19 +41,37 @@ class StudyTimerController(
         store.activeStudySession()?.profileId != profileId
 
     fun start(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String? = null, task: Task? = null): StudyTimerSession? {
-        if (!canStartAnother()) return null
-        return StudyTimerSession.start("", duration, allowedAppsList, Instant.now(clock))
-            .copy(taskId = task?.id, taskName = task?.title.orEmpty(), focusAreaId = focusAreaId)
+        return startWithTasks(duration, allowedAppsList, focusAreaId, listOfNotNull(task))
+    }
+
+
+    fun startWithTasks(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, tasks: List<Task>): StudyTimerSession? {
+        if (!canStartSession() || !canStartAnother() || focusAreaId.isNullOrBlank() || tasks.isEmpty()) return null
+        if (tasks.map(Task::id).distinct().size != tasks.size || tasks.any {
+                it.status != com.jp.freedom.tasks.domain.TaskStatus.OPEN || it.archived || it.focusAreaId != focusAreaId
+            }) return null
+        val snapshots = tasks.map { SessionTaskSnapshot(it.id, it.title) }
+        val firstTask = snapshots.first()
+        return StudyTimerSession.start(firstTask.title, duration, allowedAppsList, Instant.now(clock))
+            .copy(taskId = firstTask.taskId, taskName = firstTask.title, focusAreaId = focusAreaId, selectedTasks = snapshots)
             .takeIf(store::startStudySession)
     }
 
-    fun start(duration: Duration, profile: AccessProfile, focusAreaId: String? = null): StudyTimerSession? =
-        start(duration, AllowedAppsList.fromLegacyAccessProfile(profile.name), focusAreaId)
+    fun start(duration: Duration, profile: AccessProfile, focusAreaId: String? = null, tasks: List<Task> = emptyList()): StudyTimerSession? =
+        startWithTasks(duration, AllowedAppsList.fromLegacyAccessProfile(profile.name), focusAreaId, tasks)
 
-    fun start(duration: Duration, profile: SavedAccessProfile?, focusAreaId: String? = null): StudyTimerSession? {
-        if (!canStartAnother()) return null
-        val session = StudyTimerSession.start("", duration, AllowedAppsList.ESSENTIALS, Instant.now(clock))
+    fun start(duration: Duration, profile: SavedAccessProfile?, focusAreaId: String? = null, tasks: List<Task> = emptyList()): StudyTimerSession? {
+        if (!canStartSession() || !canStartAnother() || focusAreaId.isNullOrBlank() || tasks.isEmpty()) return null
+        if (tasks.map(Task::id).distinct().size != tasks.size || tasks.any {
+                it.status != com.jp.freedom.tasks.domain.TaskStatus.OPEN || it.archived || it.focusAreaId != focusAreaId
+            }) return null
+        val snapshots = tasks.map { SessionTaskSnapshot(it.id, it.title) }
+        val firstTask = snapshots.first()
+        val session = StudyTimerSession.start(firstTask.title, duration, AllowedAppsList.ESSENTIALS, Instant.now(clock))
             .copy(
+                taskId = firstTask.taskId,
+                taskName = firstTask.title,
+                selectedTasks = snapshots,
                 profileId = profile?.id,
                 profileName = profile?.name ?: "Essentials only",
                 allowedPackages = profile?.packages ?: emptySet(),
@@ -94,8 +113,15 @@ class StudyTimerController(
 
     fun review(note: String, completeTask: Boolean, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
         store.pendingStudyReview()?.let { pending ->
-            if (completeTask) pending.taskId?.let(store::completeTask)
+            review(note, if (completeTask) setOfNotNull(pending.taskId) else emptySet(), breakDuration)
+        }
+
+    fun review(note: String, completedTaskIds: Set<String>, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
+        store.pendingStudyReview()?.let { pending ->
+            val selectedIds = pending.sessionTaskSnapshots().map(SessionTaskSnapshot::taskId).toSet()
+            val completed = completedTaskIds.intersect(selectedIds).filterTo(mutableSetOf(), store::completeTask)
             pending.copy(
+                completedTaskIds = completed,
                 note = note.trim(),
                 completionStatus = null,
                 outcome = null,

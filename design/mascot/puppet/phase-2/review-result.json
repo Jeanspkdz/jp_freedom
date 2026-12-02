@@ -1,0 +1,41 @@
+{
+  "phase": 2,
+  "disposition": "ship",
+  "scope": "verdict_pass_on_two_material_joint_fixes",
+  "reviewer": "impeccable_finish_reviewer",
+  "fixes": [
+    {
+      "issue": "Cerrar abertura negra del brazo trasero sin punta blanca ni corte vertical en la cara",
+      "result": "resolved"
+    },
+    {
+      "issue": "Cerrar costuras oscuras del brazo delantero y los mechones",
+      "result": "resolved"
+    }
+  ],
+  "evidence": "Recapturas de los mismos seis estados, escritorio, móvil y fondo claro tras las correcciones",
+  "limitations": "El revisor no reprodujo el MP4. El archivo se verificó por separado mediante decodificación completa y capturas de sus seis estados. La aprobación de fase 2 por el usuario sigue pendiente.",
+  "androidIntegrationChanged": false,
+  "bookGripReview": {
+    "disposition": "ship",
+    "scope": "right_hand_correction_from_user_screenshot",
+    "evidence": "estado-7.png, fondo claro y vista móvil comparados con la zona señalada por el usuario",
+    "result": "Desaparece la forma blanca recortada; mano completa y suave, coherente con la izquierda y apoyada en el borde del libro",
+    "limitations": "Aprobación visual limitada a la mano de la muestra de fase 2"
+  },
+  "readingGazeReview": {
+    "disposition": "ship",
+    "scope": "reading_gaze_correction_after_user_feedback",
+    "evidence": "estado-7.png, fondo claro y vista móvil",
+    "result": "Ambos iris orientados hacia abajo y ligeramente hacia el centro, mirando las páginas sin estrabismo ni defectos nuevos",
+    "limitations": "Revisión visual de fase 2; no aprueba la integración Android"
+  },
+  "studyPoseReview": {
+    "disposition": "ship",
+    "scope": "verdict_pass_on_study_pose_surface_fixes",
+    "frontArmSurface": "resolved",
+    "rightHeadContour": "resolved",
+    "evidence": "estado-7.png, escritorio, móvil y fondo claro",
+    "limitations": "El revisor no reprodujo los MP4; su decodificación se verifica por separado. Pendiente aprobación del usuario."
+  }
+}

@@ -25,14 +25,15 @@ class CelestialSessionTest {
         var startedDuration:Duration?=null
         var chosen:AllowedAppsList?=null
         val list=AllowedAppsList(id="writing",name="Writing tools",packageNames=setOf("one.app","two.app"))
-        val task=Task(id="outline",title="Write an outline")
+        val task=Task(id="outline",title="Write an outline",focusAreaId="writing")
         val now=Instant.parse("2026-11-24T15:00:00Z")
         compose.setContent {
             var active by remember {mutableStateOf<StudyTimerSession?>(null)}
             FocusTheme {StudyTimerScreen(active,null,listOf(FocusArea("writing","Writing")),listOf(task),false,AllowedAppsList.ESSENTIALS,
-                onBack={},onStart={duration,apps,area,linked->starts++;startedDuration=duration;chosen=apps
-                    assertEquals("writing",area);assertEquals(task,linked)
-                    active=StudyTimerSession.start(linked!!.title,duration,apps,now).copy(taskId=linked.id,focusAreaId=area)
+                onBack={},onStart={duration,apps,area,linkedTasks->starts++;startedDuration=duration;chosen=apps
+                    assertEquals("writing",area);assertEquals(listOf(task),linkedTasks)
+                    val linked=linkedTasks.single()
+                    active=StudyTimerSession.start(linked.title,duration,apps,now).copy(taskId=linked.id,focusAreaId=area)
                 },onCreateTask={true},onOpenAllowedAppsLists={},onStop={},onResumeSession={},onOpenFocusAreaSettings={},onReview={_,_->},onEndBreak={},
                 clock={now},allowedAppsLists=listOf(list),accessibilityEnabled=true,
             )}
@@ -40,10 +41,10 @@ class CelestialSessionTest {
         capture("session-preparation")
         compose.onNodeWithText("Allowed apps").performScrollTo().performClick()
         compose.onNodeWithText("Writing tools").performClick()
-        compose.onNodeWithText("Link a task").performScrollTo().performClick()
-        compose.onNodeWithText(task.title).performClick()
         compose.onNodeWithText("Focus area").performScrollTo().performClick()
         compose.onNodeWithText("Writing").performClick()
+        compose.onNodeWithText("Choose tasks").performScrollTo().performClick()
+        compose.onNodeWithText(task.title).performClick()
         compose.onNodeWithText("1h 30m").performScrollTo().performClick()
         compose.onNodeWithTag("start-focus-session").performClick()
         compose.onNodeWithText("Ready for liftoff?").assertIsDisplayed()
@@ -68,10 +69,11 @@ class CelestialSessionTest {
         compose.onNodeWithText("Minutes").performTextInput("360")
         compose.onNodeWithTag("set-session-duration").performClick()
         compose.onNodeWithTag("celestial-duration-dial").performScrollTo()
-        compose.onNodeWithText("Custom orbit · 6 h range").assertIsDisplayed()
         capture("session-custom-orbit")
         val dial=compose.onNodeWithTag("celestial-duration-dial")
-        assertEquals(360f,dial.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
+        val rangeInfo=dial.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(360f,rangeInfo.current)
+        assertEquals(360f,rangeInfo.range.endInclusive)
     }
 
     @Test fun orbitalDraggingAndAccessibleAdjustmentShareTheSelectedDuration() {
@@ -95,6 +97,7 @@ class CelestialSessionTest {
     @Test fun confirmationCannotSubmitTwiceWhileWaitingForStartup() {
         var starts=0
         compose.setContent {FocusTheme {fixture(onStart={starts++})}}
+        selectRequiredTask()
         compose.onNodeWithTag("start-focus-session").performClick()
         compose.onNodeWithTag("confirm-focus-session").performClick()
         compose.onNodeWithTag("confirm-focus-session").assertIsNotEnabled()
@@ -106,6 +109,7 @@ class CelestialSessionTest {
         compose.onNodeWithTag("start-focus-session").assertIsDisplayed()
         capture("session-compact-top")
         compose.onNodeWithText("Focus area").performScrollTo().assertIsDisplayed()
+        selectRequiredTask()
         capture("session-compact-configuration")
         compose.onNodeWithTag("start-focus-session").performClick()
         compose.onNodeWithTag("confirm-focus-session").assertIsDisplayed()
@@ -125,7 +129,16 @@ class CelestialSessionTest {
     }
 
     @Composable private fun fixture(onStart:()->Unit={}) {
-        StudyTimerScreen(null,null,emptyList(),emptyList(),false,AllowedAppsList.ESSENTIALS,{}, {_,_,_,_->onStart()},{true},{},{},{},{},{_,_->},onEndBreak={})
+        var starting by remember { mutableStateOf(false) }
+        StudyTimerScreen(null,null,listOf(FocusArea("math","Mathematics")),listOf(Task(id="reading",title="Read a chapter",focusAreaId="math")),false,AllowedAppsList.ESSENTIALS,{}, {_,_,_,_->onStart();starting=true},{true},{},{},{},{},{_,_->},onEndBreak={},startInProgress=starting)
+    }
+
+    private fun selectRequiredTask() {
+        compose.onAllNodesWithText("Focus area").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").performClick()
+        compose.onNodeWithText("Choose tasks").performScrollTo().performClick()
+        compose.onNodeWithText("Read a chapter").performClick()
+        compose.onNodeWithText("Done selecting tasks").performClick()
     }
 
     private fun capture(name:String) {

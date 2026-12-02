@@ -31,18 +31,12 @@
       text-shadow: 0 1px 6px #000, 0 0 16px #000;
     }
     .brand .mascot {
+      visibility: hidden;
       width: clamp(56px, 21vw, 84px);
       height: auto;
       transform-origin: 50% 82%;
-      animation: ritmy-hop 2.15s cubic-bezier(.34, 1.56, .64, 1) infinite;
+      aspect-ratio: 4 / 3;
       filter: drop-shadow(0 5px 9px rgb(179 157 219 / 35%));
-    }
-    @keyframes ritmy-hop {
-      0%, 100% { transform: translateY(0) rotate(0); }
-      14% { transform: translateY(0) rotate(-4deg); }
-      38% { transform: translateY(-12px) rotate(3deg); }
-      54% { transform: translateY(-12px) rotate(-2deg); }
-      76% { transform: translateY(0) rotate(2deg); }
     }
     .brand.mascot-rendered::before {
       content: "";
@@ -68,6 +62,7 @@
     @media (max-height: 360px) {
       .brand { top: 76%; }
     }
+    body.blocked .brand .mascot { visibility: visible; }
     body.blocked .brand { top: min(82%, calc(100% - 188px)); }
     @media (max-height: 450px) {
       body.blocked .brand { top: max(27px, calc(100% - 160px)); font-size: 26px; }
@@ -81,10 +76,12 @@
 <body>
   <canvas aria-hidden="true" hidden></canvas>
   <div class="brand">
-    <img class="mascot" src="illustrations/ritmy.png" alt="Ritmy, la mascota de Tally" width="1024" height="1024">
+    <span class="mascot" aria-hidden="true"><img src="illustrations/tally-comet.svg" alt="" width="84" height="63" style="width:100%;height:auto"></span>
     <span>Tally</span>
   </div>
   <script type="module">
+    import { mountTallyMascot } from './src/tally-mascot.js';
+    if (new URLSearchParams(location.search).has('blocked')) mountTallyMascot(document.querySelector('.brand .mascot'), { mood: 'focused' }).catch(console.warn);
     const TEXT = 'BLOCKED';
     const FORM_DELAY = 0.2;
     const FORM_DURATION = 2.8;

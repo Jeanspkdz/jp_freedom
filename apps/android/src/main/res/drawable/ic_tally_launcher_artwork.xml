@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the supplied artwork inside the adaptive icon's visible area on every density. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16.6667%">
+    <bitmap
+        android:src="@mipmap/ic_launcher_foreground"
+        android:gravity="fill"
+        android:filter="true" />
+</inset>

@@ -14,8 +14,47 @@ import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SyncSnapshotCodecTest {
+    @Test
+    fun legacySyncEchoRetainsTheSessionOriginalFocusArea() {
+        val payload = SyncSnapshotCodec.encode(SyncSnapshot(
+            settings = FocusSettings(), desktopBlockedDomains = emptyList(), blocks = emptyList(),
+            studyHistory = listOf(StudyTimerSession(
+                id = "history-area", taskName = "Read", durationMillis = 60_000, taskId = "task-1",
+                startedAt = Instant.parse("2026-11-05T10:00:00Z"), endedAt = Instant.parse("2026-11-05T10:01:00Z"),
+                actualMillis = 60_000, state = StudySessionState.REVIEWED, focusAreaId = "math",
+            )),
+        ))
+        val legacyEcho = SyncSnapshotCodec.decode(payload)
+
+        assertEquals("math", legacyEcho.studyHistory.single().focusAreaId)
+    }
+
+    @Test
+    fun syncRoundTripRetainsEveryFrozenTaskSnapshot() {
+        val payload = SyncSnapshotCodec.encode(SyncSnapshot(
+            settings = FocusSettings(), desktopBlockedDomains = emptyList(), blocks = emptyList(),
+            studyHistory = listOf(StudyTimerSession(
+                id = "history-tasks", taskName = "Read", taskId = "task-1", durationMillis = 60_000,
+                startedAt = Instant.parse("2026-11-05T10:00:00Z"), endedAt = Instant.parse("2026-11-05T10:01:00Z"),
+                actualMillis = 60_000, state = StudySessionState.REVIEWED, focusAreaId = "math",
+            )),
+        ))
+        payload.getJSONArray("studyHistory").getJSONObject(0).put("selectedTasks", JSONArray().apply {
+            put(JSONObject().put("taskId", "task-1").put("title", "Read"))
+            put(JSONObject().put("taskId", "task-2").put("title", "Practice"))
+        })
+
+        val roundTrip = SyncSnapshotCodec.encode(SyncSnapshotCodec.decode(payload))
+            .getJSONArray("studyHistory").getJSONObject(0)
+
+        assertEquals(2, roundTrip.optJSONArray("selectedTasks")?.length())
+        assertEquals("math", roundTrip.optString("focusAreaId"))
+    }
+
     @Test
     fun chosenProfileAndAllowedAppsSurviveSharedSessionRoundTrip() {
         val snapshot = SyncSnapshot(
@@ -139,5 +178,30 @@ class SyncSnapshotCodecTest {
         val snapshot = SyncSnapshot(FocusSettings(), listOf("reddit.com"), emptyList(), studyHistory = listOf(session))
 
         assertEquals(snapshot, SyncSnapshotCodec.decode(SyncSnapshotCodec.encode(snapshot)))
+    }
+
+    @Test
+    fun reviewedTaskOutcomesSurviveTheSyncContract() {
+        val session = StudyTimerSession(
+            id = "review-outcomes", taskName = "Read", durationMillis = 3_600_000,
+            startedAt = Instant.parse("2026-11-05T10:00:00Z"),
+            endedAt = Instant.parse("2026-11-05T10:17:23Z"),
+            actualMillis = 1_043_000, state = StudySessionState.REVIEWED,
+            focusAreaId = "math", note = "Finished the first part",
+            selectedTasks = listOf(
+                com.jp.freedom.domain.SessionTaskSnapshot("read", "Read"),
+                com.jp.freedom.domain.SessionTaskSnapshot("practice", "Practice"),
+            ),
+            completedTaskIds = setOf("read"),
+        )
+        val payload = SyncSnapshotCodec.encode(
+            SyncSnapshot(FocusSettings(), emptyList(), emptyList(), studyHistory = listOf(session)),
+        )
+
+        val restored = SyncSnapshotCodec.decode(payload).studyHistory.single()
+
+        assertEquals(session, restored)
+        assertEquals(setOf("read"), payload.getJSONArray("studyHistory").getJSONObject(0)
+            .getJSONArray("completedTaskIds").let { values -> (0 until values.length()).map(values::getString).toSet() })
     }
 }

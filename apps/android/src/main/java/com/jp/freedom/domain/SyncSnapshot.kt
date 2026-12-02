@@ -52,6 +52,8 @@ data class SharedStudySession(
     val profileName: String = "Essentials only",
     val allowedPackages: Set<String>? = null,
     val taskId: String? = null,
+    val focusAreaId: String? = null,
+    val selectedTasks: List<SessionTaskSnapshot>? = null,
 )
 
 data class SnapshotMergeResult(
@@ -126,21 +128,22 @@ object SyncSnapshotReconciler {
         // Version 1 snapshots retain this field for decoding, but plans are no longer synced.
         val blocks = emptyList<PlannedBlock>()
 
+        val normalizedRemoteActive = remote.activeStudySession?.let { remoteSession ->
+            local.activeStudySession?.takeIf { it.id == remoteSession.id }?.let { preserveMissingAttribution(remoteSession, it) } ?: remoteSession
+        }
         val competingStarts = if ("activeStudySession" in pendingPaths
-            && remote.activeStudySession != null
+            && normalizedRemoteActive != null
             && local.activeStudySession != null
-            && remote.activeStudySession != local.activeStudySession) {
-            (remote.sessionStartCandidates + local.sessionStartCandidates + listOfNotNull(remote.activeStudySession, local.activeStudySession))
-                .distinctBy(SharedStudySession::id)
-                .take(2)
+            && normalizedRemoteActive != local.activeStudySession) {
+            mergeSharedSessions(remote.sessionStartCandidates + local.sessionStartCandidates + listOfNotNull(normalizedRemoteActive, local.activeStudySession)).take(2)
         } else {
-            (remote.sessionStartCandidates + local.sessionStartCandidates).distinctBy(SharedStudySession::id).take(2)
+            mergeSharedSessions(remote.sessionStartCandidates + local.sessionStartCandidates).take(2)
         }
         val competingStartIds = competingStarts.map(SharedStudySession::id).toSet()
         val competingStartConflict = competingStarts.size > 1
-            && remote.activeStudySession != null
+            && normalizedRemoteActive != null
             && local.activeStudySession != null
-            && remote.activeStudySession.id in competingStartIds
+            && normalizedRemoteActive.id in competingStartIds
             && local.activeStudySession.id in competingStartIds
         if (competingStartConflict) conflicts += "activeStudySession"
 
@@ -149,9 +152,9 @@ object SyncSnapshotReconciler {
                 settings = settings,
                 desktopBlockedDomains = domains,
                 blocks = blocks,
-                activeStudySession = if (competingStartConflict) remote.activeStudySession else choose(
+                activeStudySession = if (competingStartConflict) normalizedRemoteActive else choose(
                     "activeStudySession",
-                    remote.activeStudySession,
+                    normalizedRemoteActive,
                     local.activeStudySession,
                 ),
                 phoneReceivedStudySessionId = choose(
@@ -187,8 +190,10 @@ object SyncSnapshotReconciler {
         val remoteById = remote.associateBy(StudyTimerSession::id)
         val merged = (remoteById.keys + localById.keys).mapNotNull { id ->
             if ("studyHistory.$id.deleted" in pendingPaths) return@mapNotNull null
-            val serverSession = remoteById[id]
             val phoneSession = localById[id]
+            val serverSession = remoteById[id]?.let { remoteSession ->
+                phoneSession?.let { preserveMissingAttribution(remoteSession, it) } ?: remoteSession
+            }
             if (serverSession != null && phoneSession != null && serverSession != phoneSession) {
                 conflicts += "studyHistory.$id"
             }
@@ -201,8 +206,8 @@ object SyncSnapshotReconciler {
             }
         }
         val conflictAlternates = (remoteById.keys intersect localById.keys).mapNotNull { id ->
-            val serverSession = remoteById.getValue(id)
             val phoneSession = localById.getValue(id)
+            val serverSession = preserveMissingAttribution(remoteById.getValue(id), phoneSession)
             if (serverSession == phoneSession || "studyHistory.import" !in pendingPaths) return@mapNotNull null
             val forkId = "${id.take(68)}-phone-copy"
             val conflictPath = "studyHistory.$id"
@@ -213,6 +218,22 @@ object SyncSnapshotReconciler {
     }
 
     private fun conflictValue(value: Any?): String = value?.toString() ?: "<null>"
+
+    private fun preserveMissingAttribution(remote: StudyTimerSession, local: StudyTimerSession) = remote.copy(
+        focusAreaId = remote.focusAreaId ?: local.focusAreaId,
+        selectedTasks = remote.selectedTasks ?: local.selectedTasks,
+        completedTaskIds = remote.completedTaskIds.ifEmpty { local.completedTaskIds },
+    )
+
+    private fun preserveMissingAttribution(remote: SharedStudySession, local: SharedStudySession) = remote.copy(
+        focusAreaId = remote.focusAreaId ?: local.focusAreaId,
+        selectedTasks = remote.selectedTasks ?: local.selectedTasks,
+    )
+
+    private fun mergeSharedSessions(sessions: List<SharedStudySession>): List<SharedStudySession> =
+        sessions.groupBy(SharedStudySession::id).values.map { versions ->
+            versions.drop(1).fold(versions.first()) { current, next -> preserveMissingAttribution(current, next) }
+        }
 
     private fun isChoiceField(path: String): Boolean = path.startsWith("settings.")
         || path.startsWith("desktopBlockedDomains.")

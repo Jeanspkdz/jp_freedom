@@ -1,3 +1,4 @@
+import { mountTallyMascot } from './tally-mascot.js';
 import { getActiveStudySession } from './policy.js';
 import { activeStudySession } from './study-session.js';
 
@@ -5,6 +6,7 @@ export async function initializeBlockedPage({
   chromeApi = globalThis.chrome,
   documentRef = globalThis.document,
   now = () => new Date(),
+  mountMascot = mountTallyMascot,
 } = {}) {
   const { lastValidSnapshot, lastStudySession, blockedVariant } = await chromeApi.storage.local.get(['lastValidSnapshot', 'lastStudySession', 'blockedVariant']);
   const currentTime = now();
@@ -22,6 +24,12 @@ export async function initializeBlockedPage({
   plannedEnd.textContent = session
     ? new Date(session.endsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     : '';
+  const companion = documentRef.getElementById('tally-companion');
+  if (companion?.ownerDocument) {
+    // Keep the portable SVG fallback if mounting fails; blocking and navigation still work.
+    try { const puppet = await mountMascot(companion, { mood: session ? 'focused' : 'curious' }); puppet?.react('launch'); }
+    catch (error) { console.warn('Tally animation unavailable', error); }
+  }
   const variant = documentRef.getElementById('blocked-variant');
   const scene = documentRef.getElementById('blocked-scene');
   if (variant && scene) {

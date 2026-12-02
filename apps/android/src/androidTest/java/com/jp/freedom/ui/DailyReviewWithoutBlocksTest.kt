@@ -1,7 +1,11 @@
 package com.jp.freedom.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jp.freedom.domain.DailyReview
 import java.time.LocalDate
@@ -32,7 +36,10 @@ class DailyReviewWithoutBlocksTest {
             }
         }
 
-        compose.onNodeWithText("Timer sessions").assertExists()
+        compose.onNodeWithContentDescription("Ver resumen diario").performClick()
+        compose.mainClock.autoAdvance = false
+        repeat(4) { compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle() }
+        compose.onAllNodesWithText("Timer sessions").assertCountEquals(2)
         compose.onNodeWithText("Planned blocks").assertDoesNotExist()
     }
 }

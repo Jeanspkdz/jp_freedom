@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.FocusSettings
 import com.jp.freedom.tasks.domain.Task
 import com.jp.freedom.tasks.domain.TaskSaveResult
@@ -41,6 +42,48 @@ import org.junit.runner.RunWith
 class TasksFlowTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun creatingTaskRequiresAnExplicitExistingFocusAreaAndShowsOwnership() {
+        var created: Task? = null
+        compose.setContent {
+            var tasks by remember { mutableStateOf(emptyList<Task>()) }
+            FocusTheme { TasksScreen(
+                tasks, emptyList(), {}, { task -> created = task; tasks = listOf(task); TaskSaveResult.Saved },
+                { TaskMutationResult.Saved }, focusAreas = listOf(FocusArea("math", "Mathematics")),
+            ) }
+        }
+        compose.onNodeWithTag("task-primary-action").performClick()
+        compose.onNodeWithText("Title").performTextInput("Practice fractions")
+        compose.onNodeWithTag("task-editor-submit").assertIsNotEnabled()
+        compose.onNodeWithText("Choose a focus area for this task.").assertIsDisplayed()
+        compose.onNodeWithText("Focus area").performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").performClick()
+        compose.onNodeWithTag("task-editor-submit").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals("math", created?.focusAreaId) }
+        compose.onNodeWithText("Mathematics").assertIsDisplayed()
+        capture("task-required-area-created")
+    }
+
+    @Test fun editingTaskPreselectsItsAreaAndCanMoveItWithoutChangingOtherFields() {
+        val original = Task(id="edit",title="Practice fractions",description="Page 12",focusAreaId="math")
+        var updated: Task? = null
+        compose.setContent {
+            var tasks by remember {mutableStateOf(listOf(original))}
+            FocusTheme {TasksScreen(tasks,emptyList(),{}, {TaskSaveResult.Saved}, {draft ->
+                updated=draft;tasks=listOf(draft);TaskMutationResult.Saved
+            },focusAreas=listOf(FocusArea("math","Mathematics"),FocusArea("writing","Writing"))) }
+        }
+        compose.onNodeWithText("Practice fractions").performClick()
+        compose.onNodeWithText("Focus area: Mathematics").assertIsDisplayed()
+        compose.onNodeWithText("Rename").performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").assertIsDisplayed()
+        compose.onNodeWithText("Focus area").performScrollTo().performClick()
+        compose.onNodeWithText("Writing").performClick()
+        capture("task-edit-area-selector")
+        compose.onNodeWithTag("task-editor-submit").performClick()
+        compose.runOnIdle {org.junit.Assert.assertEquals(original.copy(focusAreaId="writing"),updated)}
+        compose.onNodeWithText("Focus area: Writing").assertIsDisplayed()
+    }
+
     @Test fun userCanOpenEmptyTasksFromHomeAndCreateTaskWithOptionalDescription() {
         compose.setContent {
             var showingTasks by remember { mutableStateOf(false) }
@@ -58,6 +101,7 @@ class TasksFlowTest {
                             }
                         },
                         onUpdateTask = { TaskMutationResult.Saved },
+                        focusAreas = listOf(FocusArea("math", "Mathematics")),
                     )
                 } else {
                     HomeScreen(
@@ -87,6 +131,8 @@ class TasksFlowTest {
         capture("tasks-create-sheet")
         compose.onNodeWithText("Title").performTextInput("  Finish exercise  ")
         compose.onNodeWithText("Description (optional)").performTextInput("Complete page 12")
+        compose.onNodeWithText("Focus area").performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").performClick()
         compose.onNodeWithTag("task-editor-submit").performClick()
 
         compose.onNodeWithText("Finish exercise").assertIsDisplayed()
@@ -95,7 +141,7 @@ class TasksFlowTest {
     }
 
     @Test fun taskDetailsShowAccumulatedHistoryAndAllowRenameCompletionArchiveAndRestore() {
-        val original = Task(id = "read", title = "Read chapter", description = "Chapter four")
+        val original = Task(focusAreaId = "math", id = "read", title = "Read chapter", description = "Chapter four")
         val session = StudyTimerSession(
             id = "session-1", taskId = original.id, taskName = original.title,
             durationMillis = Duration.ofMinutes(25).toMillis(), startedAt = Instant.parse("2026-11-10T12:00:00Z"),
@@ -107,6 +153,7 @@ class TasksFlowTest {
             FocusTheme {
                 TasksScreen(
                     tasks = tasks,
+                    focusAreas = listOf(FocusArea("math", "Mathematics")),
                     sessions = listOf(session),
                     onBack = {},
                     onCreateTask = { TaskSaveResult.Saved },
@@ -148,7 +195,7 @@ class TasksFlowTest {
         compose.setContent {
             FocusTheme { TasksScreen(
                 tasks=listOf(Task(id="one",title="One"),Task(id="two",title="Two",status=TaskStatus.COMPLETED),Task(id="three",title="Three",archived=true)),
-                sessions=emptyList(),onBack={},onCreateTask={TaskSaveResult.AlreadyExists},onUpdateTask={TaskMutationResult.Saved},
+                sessions=emptyList(),onBack={},onCreateTask={TaskSaveResult.AlreadyExists},onUpdateTask={TaskMutationResult.Saved},focusAreas=listOf(FocusArea("math","Mathematics")),
             ) }
         }
         compose.onNodeWithContentDescription("Open tasks, 1").assertIsDisplayed()
@@ -158,6 +205,8 @@ class TasksFlowTest {
         compose.onNodeWithText("Three").assertIsDisplayed()
         compose.onNodeWithTag("task-primary-action").performClick()
         compose.onNodeWithText("Title").performTextInput("Keep my draft")
+        compose.onNodeWithText("Focus area").performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").performClick()
         compose.onNodeWithTag("task-editor-submit").performClick()
         compose.onNodeWithText("This task already exists. Try another title.").assertIsDisplayed()
         compose.onNodeWithText("Keep my draft").assertIsDisplayed()
@@ -181,6 +230,7 @@ class TasksFlowTest {
                     onBack = {},
                     onCreateTask = { TaskSaveResult.Saved },
                     onUpdateTask = { TaskMutationResult.Saved },
+                        focusAreas = listOf(FocusArea("math", "Mathematics")),
                 )
             }
         }
@@ -206,6 +256,7 @@ class TasksFlowTest {
                     onBack = {},
                     onCreateTask = { TaskSaveResult.Saved },
                     onUpdateTask = { TaskMutationResult.Saved },
+                        focusAreas = listOf(FocusArea("math", "Mathematics")),
                 )
             }
         }

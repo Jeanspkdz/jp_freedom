@@ -45,8 +45,10 @@ object SyncSnapshotCodec {
         put("activeStudySession", snapshot.activeStudySession?.let { session ->
             JSONObject().apply {
                 put("id", session.id)
-                put("taskName", session.taskName)
+                put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                 put("taskId", session.taskId ?: JSONObject.NULL)
+                session.focusAreaId?.let { put("focusAreaId", it) }
+                session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                 put("startedAt", session.startedAt.toString())
                 put("endsAt", session.endsAt.toString())
                 put("accessProfile", session.accessProfile.name)
@@ -59,8 +61,10 @@ object SyncSnapshotCodec {
             snapshot.sessionStartCandidates.forEach { session ->
                 put(JSONObject().apply {
                     put("id", session.id)
-                    put("taskName", session.taskName)
+                    put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                     put("taskId", session.taskId ?: JSONObject.NULL)
+                    session.focusAreaId?.let { put("focusAreaId", it) }
+                    session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                     put("startedAt", session.startedAt.toString())
                     put("endsAt", session.endsAt.toString())
                     put("accessProfile", session.accessProfile.name)
@@ -85,8 +89,10 @@ object SyncSnapshotCodec {
             snapshot.studyHistory.forEach { session ->
                 put(JSONObject().apply {
                     put("id", session.id)
-                    put("taskName", session.taskName)
+                    put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                     put("taskId", session.taskId ?: JSONObject.NULL)
+                    session.focusAreaId?.let { put("focusAreaId", it) }
+                    session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                     put("durationMillis", session.durationMillis)
                     put("accessProfile", session.accessProfile.name)
                     put("profileId", session.profileId ?: JSONObject.NULL)
@@ -97,6 +103,7 @@ object SyncSnapshotCodec {
                     put("actualMillis", session.actualMillis)
                     put("state", session.state.name)
                     put("completionStatus", session.completionStatus?.name ?: JSONObject.NULL)
+                    put("completedTaskIds", JSONArray(session.completedTaskIds.sorted()))
                     put("note", session.note)
                     put("remaining", session.remaining)
                     put("breakStartedAt", session.breakStartedAt?.toString() ?: JSONObject.NULL)
@@ -141,6 +148,8 @@ object SyncSnapshotCodec {
                 id = it.getString("id"),
                 taskName = it.getString("taskName"),
                 taskId = it.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
+                focusAreaId = it.optString("focusAreaId").takeIf(String::isNotBlank),
+                    selectedTasks = SessionSyncJson.decodeTasks(it),
                 startedAt = Instant.parse(it.getString("startedAt")),
                 endsAt = Instant.parse(it.getString("endsAt")),
                 accessProfile = AccessProfile.valueOf(it.getString("accessProfile")),
@@ -157,6 +166,8 @@ object SyncSnapshotCodec {
                     id = item.getString("id"),
                     taskName = item.getString("taskName"),
                     taskId = item.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
+                    focusAreaId = item.optString("focusAreaId").takeIf(String::isNotBlank),
+                    selectedTasks = SessionSyncJson.decodeTasks(item),
                     startedAt = Instant.parse(item.getString("startedAt")),
                     endsAt = Instant.parse(item.getString("endsAt")),
                     accessProfile = AccessProfile.valueOf(item.getString("accessProfile")),
@@ -189,6 +200,8 @@ object SyncSnapshotCodec {
                     id = entry.getString("id"),
                     taskName = entry.optString("taskName"),
                     taskId = entry.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
+                    focusAreaId = entry.optString("focusAreaId").takeIf(String::isNotBlank),
+                    selectedTasks = SessionSyncJson.decodeTasks(entry),
                     durationMillis = entry.optLong("durationMillis"),
                     accessProfile = AccessProfile.valueOf(entry.getString("accessProfile")),
                     profileId = entry.optString("profileId").takeIf { id -> id.isNotBlank() && id != "null" },
@@ -199,6 +212,9 @@ object SyncSnapshotCodec {
                     actualMillis = entry.optLong("actualMillis"),
                     state = StudySessionState.valueOf(entry.getString("state")),
                     completionStatus = entry.optString("completionStatus").takeIf { it.isNotBlank() && it != "null" }?.let(CompletionStatus::valueOf),
+                    completedTaskIds = entry.optJSONArray("completedTaskIds")?.let { values ->
+                        buildSet { for (taskIndex in 0 until values.length()) add(values.getString(taskIndex)) }
+                    } ?: emptySet(),
                     note = entry.optString("note"),
                     remaining = entry.optString("remaining"),
                     breakStartedAt = entry.optString("breakStartedAt").takeIf { it.isNotBlank() && it != "null" }?.let(Instant::parse),
@@ -221,4 +237,5 @@ object SyncSnapshotCodec {
     }
 
     private fun LocalTime.apiTime() = String.format(Locale.ROOT, "%02d:%02d", hour, minute)
+
 }

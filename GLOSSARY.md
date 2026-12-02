@@ -19,7 +19,7 @@ A timed period started on Android or Chrome that records study time. Android kee
 _Avoid_: Planned block, focus block
 
 **Session review**:
-The required record after a study session ends. The user records the task and outcome, and can add notes or remaining work. Another session can start after the review is complete.
+The required record after a study session ends, including the outcome and independent completion of its selected tasks, with optional notes or remaining work. Another session can start after the review is complete.
 
 **Automatic break**:
 An optional rest period after a session review. Phone restrictions are off during the break, which the user can end early.
@@ -32,6 +32,12 @@ A Monday-to-Sunday summary of recorded study time by focus area and progress.
 
 **Focus area**:
 A user-defined subject or project to which a study session contributes its recorded time.
+
+**Task**:
+A piece of work belonging to exactly one focus area that can be selected for a study session and marked complete independently of other tasks.
+
+**Session task selection**:
+The fixed set of one or more tasks from a single focus area chosen before an Android study session starts.
 
 **Study-hours target**:
 The configurable daily amount of recorded study time used for comparison in reviews. Missing the target does not restrict phone or desktop use.

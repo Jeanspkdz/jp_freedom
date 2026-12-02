@@ -1,5 +1,6 @@
 package com.jp.freedom.ui
 
+import com.jp.freedom.mascot.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -43,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +54,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -70,19 +75,97 @@ import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ExistingSessionFollowUp(
     session:StudyTimerSession?,pendingReview:StudyTimerSession?,onBack:()->Unit,onResumeSession:()->Unit,
-    onReview:(String,Boolean)->Unit,onStartRest:()->Unit,onSkipRest:()->Unit,onEndBreak:()->Unit,clock:()->Instant,
+    onReview:(String,Boolean)->Unit,onStartRest:()->Unit,onSkipRest:()->Unit,onEndBreak:()->Unit,clock:()->Instant,focusAreaName:String?=null,
+    onReviewTasks: ((String, Set<String>) -> Unit)? = null,
 ) {
     var note by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
-    var completeTask by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) {mutableStateOf(false)}
+    var completedTaskIds by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
     var clockTick by remember {mutableIntStateOf(0)}
     LaunchedEffect(session?.id,pendingReview?.id) {while(true) {delay(1000);clockTick++}}
+    if (pendingReview != null && pendingReview.state != StudySessionState.REST_OFFERED) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            TallyMascot(Modifier.align(Alignment.CenterHorizontally), size = 132.dp,
+                mood = MascotMood.HAPPY, reaction = MascotReaction.CELEBRATE,
+                eventKey = "session-complete:${pendingReview.id}")
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Session complete", style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold)
+                Text("Review your focus time and choose what to do next.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(
+                color = androidx.compose.ui.graphics.Color(0xFF29233F).copy(alpha = .72f),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = .45f)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    ReviewSummaryRow(Icons.Filled.AccessTime, "Duration",
+                        formatDuration((pendingReview.actualMillis / 60_000).toInt()))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = .18f))
+                    ReviewSummaryRow(Icons.Filled.MenuBook, "Focus area", focusAreaName ?: "No focus area")
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = .18f))
+                    ReviewSummaryRow(Icons.Filled.CheckCircle, "Task", pendingReview.taskName.ifBlank { "No task selected" })
+                }
+            }
+            pendingReview.sessionTaskSnapshots().forEach { task ->
+                val checked = task.taskId in completedTaskIds
+                Row(Modifier.fillMaxWidth().clickable {
+                    completedTaskIds = if (checked) completedTaskIds - task.taskId else completedTaskIds + task.taskId
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { value ->
+                            completedTaskIds = if (value) completedTaskIds + task.taskId else completedTaskIds - task.taskId
+                        },
+                        modifier = Modifier.semantics { contentDescription = "Complete ${task.title}" },
+                    )
+                    Text(if (pendingReview.sessionTaskSnapshots().size == 1) "Mark task complete" else task.title)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Quick reflection", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
+                Text("Add an optional note about how this session went.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedTextField(note, { note = it }, placeholder = { Text("What went well?",
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) },
+                modifier = Modifier.fillMaxWidth().height(112.dp)
+                    .semantics { contentDescription = "Quick reflection, optional" },
+                shape = RoundedCornerShape(18.dp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = androidx.compose.ui.graphics.Color(0xFF29233F).copy(alpha = .6f),
+                    focusedContainerColor = androidx.compose.ui.graphics.Color(0xFF29233F).copy(alpha = .6f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = .65f)),
+                minLines = 2)
+            Button(onClick = {
+                if (onReviewTasks != null) onReviewTasks(note, completedTaskIds)
+                else onReview(note, pendingReview.taskId in completedTaskIds)
+            },
+                modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp)) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text("Save review", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        }
+        return
+    }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         when {
                 pendingReview?.state == StudySessionState.REST_OFFERED -> {
-                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
+                    TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=144.dp,mood=MascotMood.RESTING,
+                        reaction=if(completedTaskIds.isNotEmpty()) MascotReaction.CELEBRATE else MascotReaction.ACKNOWLEDGE,eventKey="session-reviewed:${pendingReview.id}")
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Review saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("Would you like to take a ${pendingReview.breakDurationMillis / 60_000} minute rest?", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -90,41 +173,38 @@ internal fun ExistingSessionFollowUp(
                     Button(onClick = onStartRest, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Start rest") }
                     OutlinedButton(onClick = onSkipRest, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Skip rest") }
                 }
-                pendingReview != null -> {
-                    val now = remember(clockTick) { clock() }
-                    RitmyMascot(modifier = Modifier.align(Alignment.CenterHorizontally), size = 100.dp, cheerful = true)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Session complete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("You studied ${pendingReview.actualMillis / 60_000} min. Add optional notes to close the session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(pendingReview.taskName.ifBlank { "No task" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (pendingReview.taskId != null) {
-                        Row(Modifier.fillMaxWidth().clickable { completeTask = !completeTask }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = completeTask, onCheckedChange = { completeTask = it })
-                            Text("Mark task complete")
-                        }
-                    }
-                    OutlinedTextField(note, { note = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    Button(onClick = { onReview(note, completeTask) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save review") }
-                    if (!StudyTimerPolicy.remaining(pendingReview, now).isZero) {
-                        OutlinedButton(onClick = onResumeSession, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text("Continue session")
-                        }
-                    }
-                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Later") }
-                }
-
                 session?.state == StudySessionState.BREAKING -> {
                     val now = remember(clockTick) { clock() }
                     val remainingTime = StudyTimerPolicy.breakRemaining(session, now)
+                    TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=168.dp,
+                        mood=if(remainingTime.seconds<=1) MascotMood.RESTING else MascotMood.SLEEPING,
+                        reaction=if(remainingTime.seconds<=1) MascotReaction.WAKE else null,
+                        eventKey="rest-ending:${session.id}")
                     StatusHero(icon = { Icon(Icons.Filled.PauseCircle, contentDescription = null) }, heading = "Take a break", detail = "Restrictions are paused during your break.")
                     TimerReadout("${remainingTime.toMinutes().toString().padStart(2, '0')}:${(remainingTime.seconds % 60).toString().padStart(2, '0')}", "Break remaining")
                     Button(onClick = onEndBreak, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End rest") }
                     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back to home") }
                 }
 
+        }
+    }
+    }
+}
+
+@Composable
+private fun ReviewSummaryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Surface(color = MaterialTheme.colorScheme.secondary.copy(alpha = .16f), shape = RoundedCornerShape(12.dp)) {
+            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(22.dp))
+            }
+        }
+        Column {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (label == "Duration") FontWeight.SemiBold else FontWeight.Normal,
+                fontStyle = if (value.startsWith("No ")) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
         }
     }
 }

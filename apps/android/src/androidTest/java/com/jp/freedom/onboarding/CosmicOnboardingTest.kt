@@ -40,6 +40,35 @@ class CosmicOnboardingTest {
         context.getSharedPreferences("onboarding", 0).edit().putBoolean("complete", originalComplete).commit()
     }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
+    @Test fun rejectedAreaRemovalExplainsOwnershipAndDoesNotCompleteOnboarding() {
+        val directory = File(context.cacheDir, "onboarding-owned-area-test").apply { mkdirs() }
+        val isolated = object : android.content.ContextWrapper(context) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getDatabasePath(name: String): File = File(directory, name)
+            override fun openOrCreateDatabase(name: String, mode: Int, factory: android.database.sqlite.SQLiteDatabase.CursorFactory?): android.database.sqlite.SQLiteDatabase =
+                android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(getDatabasePath(name), factory)
+        }
+        val databaseFile = isolated.getDatabasePath("jp-freedom.db")
+        databaseFile.delete()
+        try {
+            val ownedRepository = FocusRepository(isolated)
+            val area = com.jp.freedom.domain.FocusArea("owned", "Owned area")
+            ownedRepository.saveFocusAreas(listOf(area))
+            assertEquals(com.jp.freedom.tasks.domain.TaskSaveResult.Saved,
+                ownedRepository.saveTask(com.jp.freedom.tasks.domain.Task(title = "Keep task", focusAreaId = area.id)))
+            var completed = false
+            compose.setContent { FocusTheme { OnboardingScreen(ownedRepository, true, {}, { completed = true }) } }
+            click("Get started")
+            click("Continue")
+            compose.onNodeWithContentDescription("Remove Owned area").performScrollTo().performClick()
+            click("Continue")
+            click("Continue")
+            click("Start first session")
+            compose.onNodeWithText("Move tasks to another focus area before removing this one.").assertIsDisplayed()
+            compose.runOnIdle { assertFalse(completed) }
+            assertEquals(listOf(area), ownedRepository.focusAreas())
+        } finally { databaseFile.delete() }
+    }
     private fun capture(name: String) {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("tally.").performScrollTo()
@@ -67,24 +96,23 @@ class CosmicOnboardingTest {
         compose.onNode(hasSetTextAction()).performTextInput("English")
         compose.onNodeWithContentDescription("Add focus area").performClick()
         compose.onNodeWithContentDescription("Add focus area").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Remove Coding").performClick()
-        compose.onNode(hasSetTextAction()).assertIsEnabled().performTextInput("Coding")
+        compose.onNode(hasSetTextAction()).performTextInput("Math")
         compose.onNodeWithContentDescription("Add focus area").performClick()
         capture("areas")
         click("Continue")
         capture("rhythm")
-        // Back preserves both the duration and the identities of created areas.
+        // Back preserves the duration and the identities of created areas.
         compose.onNodeWithContentDescription("Previous step").performScrollTo().performClick()
-        compose.onNodeWithText("2 of 2 categories added").assertExists()
+        compose.onNodeWithText("3 categories added").assertExists()
         click("Continue")
         click("Continue")
-        compose.onNodeWithText("English · Coding").assertExists()
+        compose.onNodeWithText("Coding · English · Math").assertExists()
         capture("ready")
         click("Start first session")
         compose.waitUntil(10_000) { destination != null }
         assertEquals(true, destination)
         assertEquals(60, repository.settings().studyHoursTargetMinutes)
-        assertEquals(listOf("English", "Coding"), repository.focusAreas().map { it.name })
+        assertEquals(listOf("Coding", "English", "Math"), repository.focusAreas().map { it.name })
         assertEquals(LocalTime.of(21, 0), DailyReviewReminder.time(context))
         assertTrue(context.getSharedPreferences("onboarding", 0).getBoolean("complete", false))
         assertNull(repository.activeStudySession())

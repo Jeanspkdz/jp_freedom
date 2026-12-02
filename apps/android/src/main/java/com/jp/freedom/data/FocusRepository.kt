@@ -20,6 +20,7 @@ import com.jp.freedom.domain.FocusAreaPolicy
 import com.jp.freedom.domain.SyncSnapshot
 import com.jp.freedom.domain.SharedStudySession
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.SessionTaskSnapshot
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudySessionStore
 import com.jp.freedom.domain.StudyTimerPolicy
@@ -150,7 +151,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun tasks(): List<Task> = if (mockMode) MockFocusData.tasks() else database.readableDatabase.query(
-        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
+        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived", "focus_area_id"),
         null, null, null, null, "created_at ASC",
     ).use { cursor -> buildList {
         while (cursor.moveToNext()) add(Task(
@@ -159,16 +160,19 @@ class FocusRepository(context: Context) : StudySessionStore {
             description = cursor.getString(2),
             status = TaskStatus.valueOf(cursor.getString(3)),
             archived = cursor.getInt(4) != 0,
+            focusAreaId = cursor.nullableString(5),
         ))
     } }
 
     fun saveTask(task: Task): TaskSaveResult {
-        if (mockMode) return MockFocusData.saveTask(task)
+        if (mockMode) return MockFocusData.saveTask(task, focusAreas())
         val title = task.title.trim()
         if (title.isBlank()) return TaskSaveResult.InvalidTitle
+        if (focusAreas().none { it.id == task.focusAreaId }) return TaskSaveResult.InvalidFocusArea
         val db = database.writableDatabase
         val inserted = db.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
             put("id", task.id)
+            put("focus_area_id", task.focusAreaId)
             put("title", title)
             put("description", task.description.trim())
             put("status", TaskStatus.OPEN.name)
@@ -181,7 +185,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun updateTask(task: Task): TaskMutationResult {
-        if (mockMode) return MockFocusData.updateTask(task)
+        if (mockMode) return MockFocusData.updateTask(task, focusAreas())
         val title = task.title.trim()
         if (title.isBlank()) return TaskMutationResult.InvalidTitle
         val db = database.writableDatabase
@@ -191,9 +195,11 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (!exists) return TaskMutationResult.NotFound
             val inUse = hasInUseSessionForTask(db, task.id)
             if (inUse) return TaskMutationResult.TaskInUse
+            if (focusAreas().none { it.id == task.focusAreaId }) return TaskMutationResult.InvalidFocusArea
             val changed = db.update(
                 TABLE_TASKS,
                 ContentValues().apply {
+                    put("focus_area_id", task.focusAreaId)
                     put("title", title)
                     put("description", task.description.trim())
                     put("status", task.status.name)
@@ -215,7 +221,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun completeTask(taskId: String): Boolean {
         if (mockMode) {
             val task = MockFocusData.tasks().firstOrNull { it.id == taskId } ?: return false
-            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED)) == TaskMutationResult.Saved
+            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED), focusAreas()) == TaskMutationResult.Saved
         }
         val db = database.writableDatabase
         val updated = db.update(
@@ -227,18 +233,14 @@ class FocusRepository(context: Context) : StudySessionStore {
         return updated
     }
 
-    private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean = db.query(
-        "study_sessions", arrayOf("id"),
-        "task_id = ? AND state IN (?, ?, ?, ?)",
-        arrayOf(
-            taskId,
-            StudySessionState.ACTIVE.name,
-            StudySessionState.PENDING_REVIEW.name,
-            StudySessionState.REST_OFFERED.name,
-            StudySessionState.BREAKING.name,
-        ),
-        null, null, null, "1",
-    ).use { it.moveToFirst() }
+    private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean {
+        val activeIds = db.query(
+            "study_sessions", arrayOf("id"), "state IN (?, ?)",
+            arrayOf(StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
+            null, null, null,
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+        return activeIds.any { id -> readStudySession(db, "id = ?", arrayOf(id))?.sessionTaskSnapshots()?.any { it.taskId == taskId } == true }
+    }
 
     private fun readStudyHistory(db: SQLiteDatabase): List<StudyTimerSession> = db.query(
         "study_sessions", null, "state = ?", arrayOf(StudySessionState.REVIEWED.name), null, null, "started_at DESC",
@@ -329,11 +331,14 @@ class FocusRepository(context: Context) : StudySessionStore {
         }
     }
 
-    fun saveFocusAreas(areas: List<FocusArea>) {
+    /** Returns false without changes when replacement would orphan a task. */
+    fun saveFocusAreas(areas: List<FocusArea>): Boolean {
         val cleaned = FocusAreaPolicy.prepare(areas)
         val db = database.writableDatabase
         db.beginTransaction()
         try {
+            val retainedIds = cleaned.map { it.id }.toSet()
+            if (tasks().any { it.focusAreaId !in retainedIds }) return false
             db.delete("focus_areas", null, null)
             cleaned.forEachIndexed { index, area ->
                 db.insertOrThrow("focus_areas", null, ContentValues().apply {
@@ -343,34 +348,40 @@ class FocusRepository(context: Context) : StudySessionStore {
                 })
             }
             db.setTransactionSuccessful()
+            return true
         } finally {
             db.endTransaction()
         }
     }
 
     override fun saveStudySession(session: StudyTimerSession) {
+        val previous = readStudySession(database.readableDatabase, "id = ?", arrayOf(session.id))
+        val frozenSession = if (previous == null) session else preserveSessionAttribution(session, previous)
         val values = ContentValues().apply {
-            put("id", session.id); put("task_name", session.taskName); put("duration_ms", session.durationMillis)
-            put("task_id", session.taskId)
+            put("id", frozenSession.id); put("task_name", frozenSession.taskName); put("duration_ms", frozenSession.durationMillis)
+            put("task_id", frozenSession.taskId)
             put("access_profile", "ESSENTIALS_ONLY")
-            put("profile_id", session.profileId)
-            put("profile_name", session.profileName)
-            put("allowed_list_id", session.allowedAppsListId)
-            put("allowed_list_name", session.allowedAppsListName)
-            put("allowed_packages", JSONArray((session.allowedPackages ?: session.allowedAppPackages).sorted()).toString())
-            put("started_at", session.startedAt.toEpochMilli())
-            session.endedAt?.let { put("ended_at", it.toEpochMilli()) } ?: putNull("ended_at")
-            put("actual_ms", session.actualMillis); put("state", session.state.name)
-            session.outcome?.let { put("completion_status", it.name) } ?: putNull("completion_status")
-            put("note", session.note); put("remaining", session.remaining)
-            session.breakStartedAt?.let { put("break_started_at", it.toEpochMilli()) } ?: putNull("break_started_at")
-            put("break_duration_ms", session.breakDurationMillis); put("next_task", session.nextTask)
-            session.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
+            put("profile_id", frozenSession.profileId)
+            put("profile_name", frozenSession.profileName)
+            put("allowed_list_id", frozenSession.allowedAppsListId)
+            put("allowed_list_name", frozenSession.allowedAppsListName)
+            put("allowed_packages", JSONArray((frozenSession.allowedPackages ?: frozenSession.allowedAppPackages).sorted()).toString())
+            put("started_at", frozenSession.startedAt.toEpochMilli())
+            frozenSession.endedAt?.let { put("ended_at", it.toEpochMilli()) } ?: putNull("ended_at")
+            put("actual_ms", frozenSession.actualMillis); put("state", frozenSession.state.name)
+            frozenSession.outcome?.let { put("completion_status", it.name) } ?: putNull("completion_status")
+            put("note", frozenSession.note); put("remaining", frozenSession.remaining)
+            frozenSession.breakStartedAt?.let { put("break_started_at", it.toEpochMilli()) } ?: putNull("break_started_at")
+            put("break_duration_ms", frozenSession.breakDurationMillis); put("next_task", frozenSession.nextTask)
+            frozenSession.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
+            frozenSession.selectedTasks?.let { put("selected_tasks_json", encodeSessionTasks(it).toString()) }
+                ?: putNull("selected_tasks_json")
+            put("completed_task_ids_json", JSONArray(frozenSession.completedTaskIds.sorted()).toString())
         }
         val db = database.writableDatabase
         db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-        markDirty(db, listOf("studyHistory.${session.id}"))
-        if (session.state == StudySessionState.REST_OFFERED || session.state == StudySessionState.BREAKING || session.state == StudySessionState.REVIEWED) {
+        markDirty(db, listOf("studyHistory.${frozenSession.id}"))
+        if (frozenSession.state == StudySessionState.REST_OFFERED || frozenSession.state == StudySessionState.BREAKING || frozenSession.state == StudySessionState.REVIEWED) {
             markDirty(db, listOf("pendingStudyReviewSessionId"))
         }
         scheduleSync()
@@ -404,16 +415,29 @@ class FocusRepository(context: Context) : StudySessionStore {
         var started = false
         db.beginTransaction()
         try {
-            if (session.taskId != null) {
-                val taskIsSelectable = db.query(
-                    TABLE_TASKS, arrayOf("id"), "id = ? AND status = ? AND archived = 0",
-                    arrayOf(session.taskId, TaskStatus.OPEN.name), null, null, null, "1",
-                ).use { it.moveToFirst() }
-                if (!taskIsSelectable) return false
+            val requestedTasks = session.sessionTaskSnapshots()
+            if (requestedTasks.isEmpty() || requestedTasks.map(SessionTaskSnapshot::taskId).distinct().size != requestedTasks.size) return false
+            if (session.focusAreaId.isNullOrBlank()) return false
+            val authoritativeTasks = requestedTasks.map { requested ->
+                val task = db.query(
+                    TABLE_TASKS, arrayOf("title", "status", "archived", "focus_area_id"), "id = ?", arrayOf(requested.taskId), null, null, null, "1",
+                ).use { cursor ->
+                    if (!cursor.moveToFirst()) return false
+                    if (cursor.getString(1) != TaskStatus.OPEN.name || cursor.getInt(2) != 0 || cursor.getString(3) != session.focusAreaId) return false
+                    SessionTaskSnapshot(requested.taskId, cursor.getString(0))
+                }
+                task
             }
+            val areaExists = db.query("focus_areas", arrayOf("id"), "id = ?", arrayOf(session.focusAreaId), null, null, null, "1").use { it.moveToFirst() }
+            if (!areaExists) return false
             val existing = db.rawQuery("SELECT 1 FROM study_sessions WHERE state IN (?, ?, ?, ?) LIMIT 1", arrayOf("ACTIVE", "PENDING_REVIEW", "REST_OFFERED", "BREAKING")).use { it.moveToFirst() }
             if (existing) return false
-            saveStudySession(session)
+            val firstTask = authoritativeTasks.first()
+            saveStudySession(session.copy(
+                taskId = firstTask.taskId,
+                taskName = firstTask.title,
+                selectedTasks = authoritativeTasks,
+            ))
             markDirty(db, listOf("activeStudySession"))
             db.setTransactionSuccessful()
             started = true
@@ -483,6 +507,12 @@ class FocusRepository(context: Context) : StudySessionStore {
                 breakDurationMillis = cursor.getLong(cursor.getColumnIndexOrThrow("break_duration_ms")),
                 nextTask = cursor.getString(cursor.getColumnIndexOrThrow("next_task")) ?: "",
                 focusAreaId = cursor.getColumnIndexOrThrow("focus_area_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
+                selectedTasks = cursor.getColumnIndexOrThrow("selected_tasks_json").let { index ->
+                    if (cursor.isNull(index)) null else decodeSessionTasks(cursor.getString(index))
+                },
+                completedTaskIds = cursor.getColumnIndexOrThrow("completed_task_ids_json").let { index ->
+                    if (cursor.isNull(index)) emptySet() else cursor.getString(index).toPackageSet()
+                },
             )
         }
 
@@ -675,7 +705,15 @@ class FocusRepository(context: Context) : StudySessionStore {
                 val canReceive = (resolvingCompetingStarts || active == null || active.id == shared.id)
                     && (pendingReview == null || pendingReview.id == shared.id)
                 if (canReceive) {
-                    val received = StudyTimerPolicy.receiveSharedSession(shared, Instant.now())
+                    val local = active?.takeIf { it.id == shared.id } ?: pendingReview?.takeIf { it.id == shared.id }
+                    val localTasks = local?.let { it.selectedTasks ?: it.sessionTaskSnapshots().takeIf { tasks -> tasks.isNotEmpty() } }
+                    val preserved = if (local == null) shared else shared.copy(
+                        taskId = localTasks?.firstOrNull()?.taskId ?: local.taskId ?: shared.taskId,
+                        taskName = localTasks?.firstOrNull()?.title ?: local.taskName,
+                        focusAreaId = local.focusAreaId ?: shared.focusAreaId,
+                        selectedTasks = localTasks ?: shared.selectedTasks,
+                    )
+                    val received = StudyTimerPolicy.receiveSharedSession(preserved, Instant.now())
                     saveStudySession(received)
                     val changedPaths = mutableListOf<String>()
                     if (received.state == StudySessionState.PENDING_REVIEW) {
@@ -781,6 +819,8 @@ class FocusRepository(context: Context) : StudySessionStore {
                     item.optString("profileName", "Essentials only"),
                     item.optJSONArray("allowedPackages")?.let { packages -> (0 until packages.length()).map(packages::getString).toSet() },
                     item.optString("taskId").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("focusAreaId").takeIf { it.isNotBlank() && it != "null" },
+                    item.optJSONArray("selectedTasks")?.let(::decodeSessionTasks),
                 ))
             }
         }
@@ -794,6 +834,8 @@ class FocusRepository(context: Context) : StudySessionStore {
                 put("profileId", item.profileId ?: JSONObject.NULL)
                 put("profileName", item.profileName)
                 put("taskId", item.taskId ?: JSONObject.NULL)
+                put("focusAreaId", item.focusAreaId ?: JSONObject.NULL)
+                item.selectedTasks?.let { put("selectedTasks", encodeSessionTasks(it)) }
                 item.allowedPackages?.let { put("allowedPackages", JSONArray(it.sorted())) }
             }) }
         }
@@ -819,6 +861,8 @@ class FocusRepository(context: Context) : StudySessionStore {
                 profileId = session.profileId,
                 profileName = session.profileName,
                 allowedPackages = session.allowedPackages,
+                focusAreaId = session.focusAreaId,
+                selectedTasks = session.selectedTasks,
             )
         },
         phoneReceivedStudySessionId = readReceivedSessionId(db),
@@ -927,8 +971,12 @@ class FocusRepository(context: Context) : StudySessionStore {
         snapshot.phoneReceivedStudySessionId?.let { receivedId ->
             db.update(TABLE_SYNC_STATE, ContentValues().apply { put(COLUMN_RECEIVED_SESSION_ID, receivedId) }, "$COLUMN_SETTINGS_ID = 1", null)
         }
+        val previousHistory = readStudyHistory(db).associateBy(StudyTimerSession::id)
         db.delete("study_sessions", "state = ?", arrayOf(StudySessionState.REVIEWED.name))
-        snapshot.studyHistory.forEach { session -> saveSessionRow(db, session) }
+        snapshot.studyHistory.forEach { session ->
+            val previous = previousHistory[session.id]
+            saveSessionRow(db, if (previous == null) session else preserveSessionAttribution(session, previous))
+        }
         writeFieldConflicts(db, snapshot.fieldConflicts)
         writeSessionStartCandidates(db, snapshot.sessionStartCandidates)
     }
@@ -947,8 +995,27 @@ class FocusRepository(context: Context) : StudySessionStore {
             put("note", session.note); put("remaining", session.remaining)
             session.breakStartedAt?.let { put("break_started_at", it.toEpochMilli()) } ?: putNull("break_started_at")
             put("break_duration_ms", session.breakDurationMillis); put("next_task", session.nextTask)
+            session.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
+            session.selectedTasks?.let { put("selected_tasks_json", encodeSessionTasks(it).toString()) }
+                ?: putNull("selected_tasks_json")
+            put("completed_task_ids_json", JSONArray(session.completedTaskIds.sorted()).toString())
+            put("allowed_list_id", session.allowedAppsListId)
+            put("allowed_list_name", session.allowedAppsListName)
+            put("allowed_packages", JSONArray((session.allowedPackages ?: session.allowedAppPackages).sorted()).toString())
         }
         db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    private fun preserveSessionAttribution(incoming: StudyTimerSession, previous: StudyTimerSession): StudyTimerSession {
+        val previousTasks = previous.selectedTasks ?: previous.sessionTaskSnapshots().takeIf { it.isNotEmpty() }
+        val firstTask = previousTasks?.firstOrNull()
+        return incoming.copy(
+            taskId = firstTask?.taskId ?: previous.taskId ?: incoming.taskId,
+            taskName = firstTask?.title ?: previous.taskName,
+            focusAreaId = previous.focusAreaId ?: incoming.focusAreaId,
+            selectedTasks = previousTasks ?: incoming.selectedTasks,
+            completedTaskIds = previous.completedTaskIds.ifEmpty { incoming.completedTaskIds },
+        )
     }
 
     private fun LocalTime.toMinuteOfDay() = hour * 60 + minute
@@ -957,6 +1024,19 @@ class FocusRepository(context: Context) : StudySessionStore {
         val json = JSONArray(this)
         buildSet { for (index in 0 until json.length()) add(json.getString(index)) }
     }.getOrDefault(emptySet())
+
+    private fun encodeSessionTasks(tasks: List<SessionTaskSnapshot>) = JSONArray().apply {
+        tasks.forEach { put(JSONObject().put("taskId", it.taskId).put("title", it.title)) }
+    }
+
+    private fun decodeSessionTasks(source: String): List<SessionTaskSnapshot> = decodeSessionTasks(JSONArray(source))
+
+    private fun decodeSessionTasks(tasks: JSONArray): List<SessionTaskSnapshot> = buildList {
+        for (index in 0 until tasks.length()) {
+            val item = tasks.getJSONObject(index)
+            add(SessionTaskSnapshot(item.getString("taskId"), item.getString("title")))
+        }
+    }
 
     private class FocusDatabase(context: Context, inMemory: Boolean) : SQLiteOpenHelper(context, if (inMemory) null else DATABASE_NAME, null, DATABASE_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
@@ -1065,12 +1145,20 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 22) migrateAllowedAppsLists(db)
             if (oldVersion < 23) createTaskTable(db)
             if (oldVersion < 24) addColumnIfMissing(db, "study_sessions", "task_id", "TEXT")
+            if (oldVersion < 25) {
+                addColumnIfMissing(db, TABLE_TASKS, "focus_area_id", "TEXT")
+                // Sole-user approved cleanup: retain session snapshots and assigned tasks.
+                db.delete(TABLE_TASKS, "focus_area_id IS NULL OR trim(focus_area_id) = ''", null)
+            }
+            if (oldVersion < 26) addColumnIfMissing(db, "study_sessions", "selected_tasks_json", "TEXT")
+            if (oldVersion < 27) addColumnIfMissing(db, "study_sessions", "completed_task_ids_json", "TEXT NOT NULL DEFAULT '[]'")
         }
 
         private fun createTaskTable(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_TASKS (
                 id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+                focus_area_id TEXT NOT NULL
             )""")
         }
 
@@ -1144,6 +1232,8 @@ class FocusRepository(context: Context) : StudySessionStore {
                 actual_ms INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
                 completion_status TEXT, note TEXT NOT NULL DEFAULT '', remaining TEXT NOT NULL DEFAULT '',
                 break_started_at INTEGER, break_duration_ms INTEGER NOT NULL DEFAULT 0, next_task TEXT NOT NULL DEFAULT '',
+                selected_tasks_json TEXT,
+                completed_task_ids_json TEXT NOT NULL DEFAULT '[]',
                 profile_id TEXT, profile_name TEXT NOT NULL DEFAULT 'Essentials only',
                 allowed_packages TEXT NOT NULL DEFAULT '[]', focus_area_id TEXT,
                 allowed_list_id TEXT NOT NULL DEFAULT 'essentials',
@@ -1270,7 +1360,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 24
+            private const val DATABASE_VERSION = 27
         }
     }
 
