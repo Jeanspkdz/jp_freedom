@@ -36,6 +36,11 @@ class MascotPlacementTest {
         compose.onAllNodesWithTag("tally-mascot").assertCountEquals(0)
         compose.runOnIdle {page="preparation"}
         compose.onAllNodesWithTag("tally-mascot").assertCountEquals(0)
+        compose.onAllNodesWithText("Focus area").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Mathematics").performClick()
+        compose.onNodeWithText("Choose tasks").performScrollTo().performClick()
+        compose.onNodeWithText("Read a chapter").performClick()
+        compose.onNodeWithText("Done selecting tasks").performClick()
         compose.onNodeWithTag("start-focus-session").performClick()
         compose.onNodeWithTag("confirm-focus-session").assertIsDisplayed()
         compose.onAllNodesWithTag("tally-mascot").assertCountEquals(0)
@@ -83,7 +88,7 @@ class MascotPlacementTest {
     }
 
     @Composable private fun timer(active: StudyTimerSession? = null, pending: StudyTimerSession? = null) {
-        StudyTimerScreen(active,pending,emptyList(),emptyList(),false,AllowedAppsList.ESSENTIALS,
+        StudyTimerScreen(active,pending,listOf(FocusArea("math","Mathematics")),listOf(com.jp.freedom.tasks.domain.Task(id="reading",title="Read a chapter",focusAreaId="math")),false,AllowedAppsList.ESSENTIALS,
             onBack={},onStart={_,_,_,_->},onCreateTask={true},onOpenAllowedAppsLists={},onStop={},
             onResumeSession={},onOpenFocusAreaSettings={},onReview={_,_->},onStartRest={},onSkipRest={},onEndBreak={},clock={now})
     }

@@ -172,10 +172,11 @@ class FocusFlowAndroidTest {
             repository.saveStudySession(session.copy(state = StudySessionState.PENDING_REVIEW))
             assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(focusAreaId = "writing")))
             repository.saveStudySession(session.copy(state = StudySessionState.REST_OFFERED))
-            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(task.copy(focusAreaId = "writing")))
+            val moved = task.copy(focusAreaId = "writing")
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(moved))
 
             repository.saveStudySession(session.copy(state = StudySessionState.REVIEWED))
-            val renamed = task.copy(title = "Plan final essay", focusAreaId = "writing")
+            val renamed = moved.copy(title = "Plan final essay")
             assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed))
             assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed.copy(status = TaskStatus.COMPLETED)))
             assertEquals(TaskMutationResult.Saved, repository.updateTask(renamed.copy(status = TaskStatus.OPEN)))
