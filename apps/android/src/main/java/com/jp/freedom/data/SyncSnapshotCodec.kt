@@ -9,7 +9,6 @@ import com.jp.freedom.domain.SyncSnapshot
 import com.jp.freedom.domain.SharedStudySession
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.StudySessionState
-import com.jp.freedom.domain.SessionTaskSnapshot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -46,10 +45,10 @@ object SyncSnapshotCodec {
         put("activeStudySession", snapshot.activeStudySession?.let { session ->
             JSONObject().apply {
                 put("id", session.id)
-                put("taskName", boundedTaskName(session.taskName))
+                put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                 put("taskId", session.taskId ?: JSONObject.NULL)
                 session.focusAreaId?.let { put("focusAreaId", it) }
-                session.selectedTasks?.let { put("selectedTasks", encodeTaskSnapshots(it)) }
+                session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                 put("startedAt", session.startedAt.toString())
                 put("endsAt", session.endsAt.toString())
                 put("accessProfile", session.accessProfile.name)
@@ -62,10 +61,10 @@ object SyncSnapshotCodec {
             snapshot.sessionStartCandidates.forEach { session ->
                 put(JSONObject().apply {
                     put("id", session.id)
-                    put("taskName", boundedTaskName(session.taskName))
+                    put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                     put("taskId", session.taskId ?: JSONObject.NULL)
                     session.focusAreaId?.let { put("focusAreaId", it) }
-                    session.selectedTasks?.let { put("selectedTasks", encodeTaskSnapshots(it)) }
+                    session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                     put("startedAt", session.startedAt.toString())
                     put("endsAt", session.endsAt.toString())
                     put("accessProfile", session.accessProfile.name)
@@ -90,10 +89,10 @@ object SyncSnapshotCodec {
             snapshot.studyHistory.forEach { session ->
                 put(JSONObject().apply {
                     put("id", session.id)
-                    put("taskName", boundedTaskName(session.taskName))
+                    put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
                     put("taskId", session.taskId ?: JSONObject.NULL)
                     session.focusAreaId?.let { put("focusAreaId", it) }
-                    session.selectedTasks?.let { put("selectedTasks", encodeTaskSnapshots(it)) }
+                    session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
                     put("durationMillis", session.durationMillis)
                     put("accessProfile", session.accessProfile.name)
                     put("profileId", session.profileId ?: JSONObject.NULL)
@@ -150,7 +149,7 @@ object SyncSnapshotCodec {
                 taskName = it.getString("taskName"),
                 taskId = it.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                 focusAreaId = it.optString("focusAreaId").takeIf(String::isNotBlank),
-                selectedTasks = decodeTaskSnapshots(it),
+                    selectedTasks = SessionSyncJson.decodeTasks(it),
                 startedAt = Instant.parse(it.getString("startedAt")),
                 endsAt = Instant.parse(it.getString("endsAt")),
                 accessProfile = AccessProfile.valueOf(it.getString("accessProfile")),
@@ -168,7 +167,7 @@ object SyncSnapshotCodec {
                     taskName = item.getString("taskName"),
                     taskId = item.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                     focusAreaId = item.optString("focusAreaId").takeIf(String::isNotBlank),
-                    selectedTasks = decodeTaskSnapshots(item),
+                    selectedTasks = SessionSyncJson.decodeTasks(item),
                     startedAt = Instant.parse(item.getString("startedAt")),
                     endsAt = Instant.parse(item.getString("endsAt")),
                     accessProfile = AccessProfile.valueOf(item.getString("accessProfile")),
@@ -202,7 +201,7 @@ object SyncSnapshotCodec {
                     taskName = entry.optString("taskName"),
                     taskId = entry.optString("taskId").takeIf { id -> id.isNotBlank() && id != "null" },
                     focusAreaId = entry.optString("focusAreaId").takeIf(String::isNotBlank),
-                    selectedTasks = decodeTaskSnapshots(entry),
+                    selectedTasks = SessionSyncJson.decodeTasks(entry),
                     durationMillis = entry.optLong("durationMillis"),
                     accessProfile = AccessProfile.valueOf(entry.getString("accessProfile")),
                     profileId = entry.optString("profileId").takeIf { id -> id.isNotBlank() && id != "null" },
@@ -239,25 +238,4 @@ object SyncSnapshotCodec {
 
     private fun LocalTime.apiTime() = String.format(Locale.ROOT, "%02d:%02d", hour, minute)
 
-    private fun encodeTaskSnapshots(tasks: List<SessionTaskSnapshot>) = JSONArray().apply {
-        tasks.forEach { put(JSONObject().put("taskId", it.taskId).put("title", it.title)) }
-    }
-
-    private fun decodeTaskSnapshots(session: JSONObject): List<SessionTaskSnapshot>? {
-        if (!session.has("selectedTasks") || session.isNull("selectedTasks")) return null
-        val tasks = session.optJSONArray("selectedTasks") ?: return emptyList()
-        return buildList {
-            for (index in 0 until tasks.length()) {
-                val task = tasks.getJSONObject(index)
-                add(SessionTaskSnapshot(task.getString("taskId"), task.getString("title")))
-            }
-        }
-    }
-
-    private fun boundedTaskName(taskName: String): String {
-        if (taskName.length <= 200) return taskName
-        var end = 200
-        if (taskName[end - 1].isHighSurrogate() && taskName[end].isLowSurrogate()) end--
-        return taskName.substring(0, end)
-    }
 }

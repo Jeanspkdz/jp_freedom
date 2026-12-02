@@ -1,11 +1,11 @@
 package com.jp.freedom.sync
 
 import com.jp.freedom.data.SyncSnapshotCodec
+import com.jp.freedom.data.SessionSyncJson
 import com.jp.freedom.domain.SyncSnapshot
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.AllowedAppsList
-import com.jp.freedom.domain.SessionTaskSnapshot
 import java.time.Instant
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -94,7 +94,7 @@ class SyncApiClient private constructor(
     }
 
     private fun encodeStudySession(session: StudyTimerSession) = JSONObject().apply {
-        put("id", session.id); put("taskName", boundedTaskName(session.taskName))
+        put("id", session.id); put("taskName", SessionSyncJson.boundedTaskName(session.taskName))
         put("taskId", session.taskId ?: JSONObject.NULL)
         put("startedAt", session.startedAt.toString()); put("durationMillis", session.durationMillis)
         put("allowedAppsListId", session.allowedAppsListId)
@@ -109,11 +109,7 @@ class SyncApiClient private constructor(
         session.breakStartedAt?.let { put("breakStartedAt", it.toString()) }
         put("breakDurationMillis", session.breakDurationMillis); put("nextTask", session.nextTask)
         session.focusAreaId?.let { put("focusAreaId", it) }
-        session.selectedTasks?.let { tasks ->
-            put("selectedTasks", org.json.JSONArray().apply {
-                tasks.forEach { task -> put(JSONObject().put("taskId", task.taskId).put("title", task.title)) }
-            })
-        }
+        session.selectedTasks?.let { put("selectedTasks", SessionSyncJson.encodeTasks(it)) }
     }
 
     private fun decodeStudySession(value: JSONObject): StudyTimerSession {
@@ -134,12 +130,7 @@ class SyncApiClient private constructor(
         actualMillis = value.optLong("actualMillis"),
         state = StudySessionState.valueOf(value.getString("state")),
         focusAreaId = value.optString("focusAreaId").takeIf(String::isNotBlank),
-        selectedTasks = value.optJSONArray("selectedTasks")?.let { tasks -> buildList {
-            for (index in 0 until tasks.length()) {
-                val task = tasks.getJSONObject(index)
-                add(SessionTaskSnapshot(task.getString("taskId"), task.getString("title")))
-            }
-        } } ?: if (value.has("selectedTasks") && !value.isNull("selectedTasks")) emptyList() else null,
+        selectedTasks = SessionSyncJson.decodeTasks(value),
         outcome = value.optString("outcome").takeIf(String::isNotBlank)?.let(com.jp.freedom.domain.SessionOutcome::valueOf),
         completedTaskIds = value.optJSONArray("completedTaskIds")?.let { tasks ->
             buildSet { for (index in 0 until tasks.length()) add(tasks.getString(index)) }
@@ -150,12 +141,6 @@ class SyncApiClient private constructor(
     )
     }
 
-    private fun boundedTaskName(taskName: String): String {
-        if (taskName.length <= 200) return taskName
-        var end = 200
-        if (taskName[end - 1].isHighSurrogate() && taskName[end].isLowSurrogate()) end--
-        return taskName.substring(0, end)
-    }
     fun getSnapshot(): ServerSnapshot {
         val response = request("GET")
         try {
