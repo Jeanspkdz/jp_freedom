@@ -39,7 +39,9 @@ object MockFocusData {
         Task("mock-archive-one", "Set up semester folders", "Completed setup and filing.", archived = true),
         Task("mock-archive-two", "Read introductory chapter", "A longer archived note: this task was part of the initial reading plan and is retained for its linked study history.", archived = true),
         Task("mock-zero", "Quick review", "No time recorded yet."),
-    )
+    ).map { task ->
+        task.copy(focusAreaId = if (task.id == "mock-project") "mock-focus-coding" else "mock-focus-english")
+    }.toMutableList()
 
     private val mockSessions = listOf(
         session("mock-session-01", "mock-algebra", "Review algebra practice", 0, 9, 30, 35, 31, "Completed the first half of the practice set."),
@@ -67,19 +69,21 @@ object MockFocusData {
 
     fun studySessions(): List<StudyTimerSession> = mockSessions
 
-    fun saveTask(task: Task): TaskSaveResult = synchronized(lock) {
+    fun saveTask(task: Task, areas: List<FocusArea> = focusAreas()): TaskSaveResult = synchronized(lock) {
         val title = task.title.trim()
         if (title.isBlank()) return@synchronized TaskSaveResult.InvalidTitle
+        if (areas.none { it.id == task.focusAreaId }) return@synchronized TaskSaveResult.InvalidFocusArea
         if (mutableTasks.any { it.title.equals(title, ignoreCase = true) }) return@synchronized TaskSaveResult.AlreadyExists
         mutableTasks += task.copy(title = title, description = task.description.trim(), status = TaskStatus.OPEN, archived = false)
         TaskSaveResult.Saved
     }
 
-    fun updateTask(task: Task): TaskMutationResult = synchronized(lock) {
+    fun updateTask(task: Task, areas: List<FocusArea> = focusAreas()): TaskMutationResult = synchronized(lock) {
         val title = task.title.trim()
         if (title.isBlank()) return@synchronized TaskMutationResult.InvalidTitle
         val index = mutableTasks.indexOfFirst { it.id == task.id }
         if (index < 0) return@synchronized TaskMutationResult.NotFound
+        if (areas.none { it.id == task.focusAreaId }) return@synchronized TaskMutationResult.InvalidFocusArea
         if (mutableTasks.withIndex().any { (otherIndex, existing) -> otherIndex != index && existing.title.equals(title, ignoreCase = true) }) {
             return@synchronized TaskMutationResult.InvalidTitle
         }

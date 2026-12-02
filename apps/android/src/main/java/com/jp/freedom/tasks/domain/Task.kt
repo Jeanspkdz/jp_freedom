@@ -8,8 +8,9 @@ data class Task(
     val description: String = "",
     val status: TaskStatus = TaskStatus.OPEN,
     val archived: Boolean = false,
+    val focusAreaId: String? = null,
 )
 
-enum class TaskSaveResult { Saved, InvalidTitle, AlreadyExists, TaskInUse }
+enum class TaskSaveResult { Saved, InvalidTitle, InvalidFocusArea, AlreadyExists, TaskInUse }
 
-enum class TaskMutationResult { Saved, InvalidTitle, NotFound, TaskInUse }
+enum class TaskMutationResult { Saved, InvalidTitle, InvalidFocusArea, NotFound, TaskInUse }

@@ -452,9 +452,10 @@ fun FocusApp(
                 }
             },
             onFocusAreasChange = { updated ->
-                focusAreas = updated
                 scope.launch {
-                    withContext(Dispatchers.IO) { repository.saveFocusAreas(updated) }
+                    val saved = withContext(Dispatchers.IO) { repository.saveFocusAreas(updated) }
+                    focusAreas = withContext(Dispatchers.IO) { repository.focusAreas() }
+                    if (!saved) android.widget.Toast.makeText(context, "Move tasks to another focus area before removing this one.", android.widget.Toast.LENGTH_LONG).show()
                     refreshVersion++
                 }
             },

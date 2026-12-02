@@ -150,7 +150,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun tasks(): List<Task> = if (mockMode) MockFocusData.tasks() else database.readableDatabase.query(
-        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived"),
+        TABLE_TASKS, arrayOf("id", "title", "description", "status", "archived", "focus_area_id"),
         null, null, null, null, "created_at ASC",
     ).use { cursor -> buildList {
         while (cursor.moveToNext()) add(Task(
@@ -159,16 +159,19 @@ class FocusRepository(context: Context) : StudySessionStore {
             description = cursor.getString(2),
             status = TaskStatus.valueOf(cursor.getString(3)),
             archived = cursor.getInt(4) != 0,
+            focusAreaId = cursor.nullableString(5),
         ))
     } }
 
     fun saveTask(task: Task): TaskSaveResult {
-        if (mockMode) return MockFocusData.saveTask(task)
+        if (mockMode) return MockFocusData.saveTask(task, focusAreas())
         val title = task.title.trim()
         if (title.isBlank()) return TaskSaveResult.InvalidTitle
+        if (focusAreas().none { it.id == task.focusAreaId }) return TaskSaveResult.InvalidFocusArea
         val db = database.writableDatabase
         val inserted = db.insertWithOnConflict(TABLE_TASKS, null, ContentValues().apply {
             put("id", task.id)
+            put("focus_area_id", task.focusAreaId)
             put("title", title)
             put("description", task.description.trim())
             put("status", TaskStatus.OPEN.name)
@@ -181,7 +184,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     }
 
     fun updateTask(task: Task): TaskMutationResult {
-        if (mockMode) return MockFocusData.updateTask(task)
+        if (mockMode) return MockFocusData.updateTask(task, focusAreas())
         val title = task.title.trim()
         if (title.isBlank()) return TaskMutationResult.InvalidTitle
         val db = database.writableDatabase
@@ -191,9 +194,11 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (!exists) return TaskMutationResult.NotFound
             val inUse = hasInUseSessionForTask(db, task.id)
             if (inUse) return TaskMutationResult.TaskInUse
+            if (focusAreas().none { it.id == task.focusAreaId }) return TaskMutationResult.InvalidFocusArea
             val changed = db.update(
                 TABLE_TASKS,
                 ContentValues().apply {
+                    put("focus_area_id", task.focusAreaId)
                     put("title", title)
                     put("description", task.description.trim())
                     put("status", task.status.name)
@@ -215,7 +220,7 @@ class FocusRepository(context: Context) : StudySessionStore {
     override fun completeTask(taskId: String): Boolean {
         if (mockMode) {
             val task = MockFocusData.tasks().firstOrNull { it.id == taskId } ?: return false
-            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED)) == TaskMutationResult.Saved
+            return MockFocusData.updateTask(task.copy(status = TaskStatus.COMPLETED), focusAreas()) == TaskMutationResult.Saved
         }
         val db = database.writableDatabase
         val updated = db.update(
@@ -329,11 +334,14 @@ class FocusRepository(context: Context) : StudySessionStore {
         }
     }
 
-    fun saveFocusAreas(areas: List<FocusArea>) {
+    /** Returns false without changes when replacement would orphan a task. */
+    fun saveFocusAreas(areas: List<FocusArea>): Boolean {
         val cleaned = FocusAreaPolicy.prepare(areas)
         val db = database.writableDatabase
         db.beginTransaction()
         try {
+            val retainedIds = cleaned.map { it.id }.toSet()
+            if (tasks().any { it.focusAreaId !in retainedIds }) return false
             db.delete("focus_areas", null, null)
             cleaned.forEachIndexed { index, area ->
                 db.insertOrThrow("focus_areas", null, ContentValues().apply {
@@ -343,6 +351,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 })
             }
             db.setTransactionSuccessful()
+            return true
         } finally {
             db.endTransaction()
         }
@@ -1065,12 +1074,18 @@ class FocusRepository(context: Context) : StudySessionStore {
             if (oldVersion < 22) migrateAllowedAppsLists(db)
             if (oldVersion < 23) createTaskTable(db)
             if (oldVersion < 24) addColumnIfMissing(db, "study_sessions", "task_id", "TEXT")
+            if (oldVersion < 25) {
+                addColumnIfMissing(db, TABLE_TASKS, "focus_area_id", "TEXT")
+                // Sole-user approved cleanup: retain session snapshots and assigned tasks.
+                db.delete(TABLE_TASKS, "focus_area_id IS NULL OR trim(focus_area_id) = ''", null)
+            }
         }
 
         private fun createTaskTable(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_TASKS (
                 id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+                status TEXT NOT NULL DEFAULT 'OPEN', archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+                focus_area_id TEXT NOT NULL
             )""")
         }
 
@@ -1270,7 +1285,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 24
+            private const val DATABASE_VERSION = 25
         }
     }
 

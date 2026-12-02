@@ -3,7 +3,11 @@ package com.jp.freedom.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -45,7 +49,7 @@ class StudyTimerFlowTest {
     fun homeHasNoPlannedBlockControls() {
         compose.setContent { FocusTheme { planner() } }
         compose.onNodeWithText("Add block").assertDoesNotExist()
-        compose.onNodeWithText("Tomorrow").assertDoesNotExist()
+        compose.onNodeWithText("Tomorrow").assertIsDisplayed()
     }
 
     @Test
@@ -74,7 +78,7 @@ class StudyTimerFlowTest {
     }
 
     @Test
-    fun pendingReviewOffersAWorkingWayToContinueAnUnfinishedSession() {
+    fun pendingReviewRequiresSavingWithoutResumingTheCompletedSession() {
         var continued = false
         compose.setContent {
             FocusTheme {
@@ -98,8 +102,9 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Continue session").performScrollTo().assertIsDisplayed().performClick()
-        compose.runOnIdle { assertTrue(continued) }
+        compose.onNodeWithText("Continue session").assertDoesNotExist()
+        compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled()
+        compose.runOnIdle { assertTrue(!continued) }
     }
 
     @Test
@@ -163,9 +168,12 @@ class StudyTimerFlowTest {
 
         compose.onNodeWithText("Save review").performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle { assertTrue(reviewed) }
-        compose.onNodeWithText("No task").assertIsDisplayed()
-        compose.onNodeWithText("Recorded · 7 min").assertIsDisplayed()
-        compose.onNodeWithText("Note: Unplanned reading").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Ver resumen diario").performClick()
+        compose.mainClock.advanceTimeBy(15_000)
+        compose.onNodeWithText("No task").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("7 min").onLast().performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Unplanned reading").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -228,7 +236,7 @@ class StudyTimerFlowTest {
         }
 
         compose.onNodeWithText("Link a task").performScrollTo().performClick()
-        compose.onNodeWithText("No task").assertIsDisplayed()
+        compose.onNodeWithText("No task").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Read chapter four").assertIsDisplayed()
         compose.onNodeWithText("Finished task").assertDoesNotExist()
         compose.onNodeWithText("Archived task").assertDoesNotExist()
@@ -253,7 +261,7 @@ class StudyTimerFlowTest {
                 StudyTimerScreen(
                     session = null,
                     pendingReview = null,
-                    focusAreas = emptyList(),
+                    focusAreas = listOf(FocusArea("writing", "Writing")),
                     tasks = emptyList(),
                     notificationPermissionDenied = false,
                     selectedAllowedAppsList = AllowedAppsList.ESSENTIALS,
@@ -273,8 +281,13 @@ class StudyTimerFlowTest {
         compose.onNodeWithText("Link a task").performScrollTo().performClick()
         compose.onNodeWithText("Create task").performClick()
         compose.onNodeWithText("Task title").performTextInput("Draft essay")
-        compose.onNodeWithText("Create and select").performClick()
+        compose.onNodeWithTag("create-session-task").assertIsNotEnabled()
+        compose.onNodeWithText("Choose a focus area for this task.").assertIsDisplayed()
+        compose.onNodeWithTag("task-focus-area").performScrollTo().performClick()
+        compose.onNodeWithText("Writing").performClick()
+        compose.onNodeWithTag("create-session-task").performClick()
         compose.waitUntil(5_000) { createdTask != null }
+        compose.runOnIdle {org.junit.Assert.assertEquals("writing",createdTask?.focusAreaId)}
         compose.onNodeWithText("Start session").performClick()
         compose.onNodeWithText("Confirm & start").performClick()
 
@@ -314,7 +327,7 @@ class StudyTimerFlowTest {
     }
 
     @Test
-    fun continueOptionDisappearsWhenTheRemainingTimeExpiresOnTheReviewScreen() {
+    fun completedReviewNeverOffersResumeEvenBeforeTheOriginalCountdownExpires() {
         val startedAt = Instant.now()
         var testNow = startedAt.plusSeconds(1)
         val aboutToExpire = session(StudySessionState.PENDING_REVIEW).copy(
@@ -346,7 +359,7 @@ class StudyTimerFlowTest {
             }
         }
 
-        compose.onNodeWithText("Continue session").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continue session").assertDoesNotExist()
         compose.runOnIdle { testNow = startedAt.plusSeconds(4) }
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Continue session").fetchSemanticsNodes().isEmpty()

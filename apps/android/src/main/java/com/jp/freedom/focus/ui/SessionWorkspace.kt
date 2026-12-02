@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 
 private enum class SessionPanel {NONE,DURATION,APPS,TASK,AREA,CREATE_TASK,CONFIRM}
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SessionWorkspace(
     session: StudyTimerSession?, pendingReview: StudyTimerSession?,
@@ -58,6 +60,9 @@ internal fun SessionWorkspace(
     var collectionId by rememberSaveable(selectedAllowedAppsList.id) {mutableStateOf(selectedAllowedAppsList.id)}
     var taskTitle by rememberSaveable {mutableStateOf("")}
     var taskDescription by rememberSaveable {mutableStateOf("")}
+    var taskAreaId by rememberSaveable {mutableStateOf<String?>(null)}
+    var choosingTaskArea by remember {mutableStateOf(false)}
+    val taskArea = focusAreas.firstOrNull {it.id == taskAreaId}
     var savingTask by remember {mutableStateOf(false)}
     var taskError by remember {mutableStateOf(false)}
     val createdTasks=remember {mutableStateListOf<Task>()}
@@ -136,7 +141,7 @@ internal fun SessionWorkspace(
                 SessionPanel.APPS->SessionSheet("A QUIETER DIGITAL WORLD","Allowed apps","Choose which collection of apps will remain available during your session.",{panel=SessionPanel.NONE},actions={SessionCancel("Manage collections") {panel=SessionPanel.NONE;onOpenAllowedAppsLists()}}) {
                     SessionGlass {collections.forEachIndexed {index,list->if(index>0) SessionDivider();SessionRow(Icons.Outlined.Apps,list.name,collectionDescription(list),selected=collection.id==list.id) {collectionId=list.id;onSelectAllowedAppsList(list);panel=SessionPanel.NONE}}}
                 }
-                SessionPanel.TASK->SessionSheet("ONE CLEAR INTENTION","Link a task","Connect this session to something you want to accomplish.",{panel=SessionPanel.NONE},actions={SessionCancel("Create task") {panel=SessionPanel.CREATE_TASK}}) {
+                SessionPanel.TASK->SessionSheet("ONE CLEAR INTENTION","Link a task","Connect this session to something you want to accomplish.",{panel=SessionPanel.NONE},actions={SessionCancel("Create task") {taskAreaId=area?.id;panel=SessionPanel.CREATE_TASK}}) {
                     SessionGlass {
                         SessionRow(Icons.Outlined.RemoveCircleOutline,"No task","Continue without a linked task",selected=task==null) {selectedTaskId=null;panel=SessionPanel.NONE}
                         availableTasks.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Checklist,choice.title,choice.description.ifBlank {"Open task"},selected=choice.id==selectedTaskId) {selectedTaskId=choice.id;panel=SessionPanel.NONE}}
@@ -150,11 +155,11 @@ internal fun SessionWorkspace(
                     if(focusAreas.isEmpty()) Text("Add focus areas in Settings.",color=CosmicMuted,fontSize=12.sp)
                 }
                 SessionPanel.CREATE_TASK->SessionSheet("ONE CLEAR INTENTION","Create task","Give your next step a little direction.",{panel=SessionPanel.TASK},dismissible=!savingTask,actions={
-                    CosmicPrimaryButton(if(savingTask) "Savingâ€¦" else "Create and select",taskTitle.isNotBlank()&&!savingTask,shimmer=false,tag="create-session-task") {
+                    CosmicPrimaryButton(if(savingTask) "Savingâ€¦" else "Create and select",taskTitle.isNotBlank()&&taskArea!=null&&!savingTask,shimmer=false,tag="create-session-task") {
                         if(!savingTask) scope.launch {
                             savingTask=true
                             try {
-                                val created=Task(title=taskTitle.trim(),description=taskDescription.trim())
+                                val created=Task(title=taskTitle.trim(),description=taskDescription.trim(),focusAreaId=taskArea?.id)
                                 if(onCreateTask(created)) {createdTasks+=created;selectedTaskId=created.id;taskTitle="";taskDescription="";taskError=false;panel=SessionPanel.NONE} else taskError=true
                             } finally {savingTask=false}
                         }
@@ -163,6 +168,14 @@ internal fun SessionWorkspace(
                 }) {
                     OutlinedTextField(taskTitle,{taskTitle=it;taskError=false},Modifier.fillMaxWidth(),label={Text("Task title")},singleLine=true)
                     OutlinedTextField(taskDescription,{taskDescription=it},Modifier.fillMaxWidth(),label={Text("Description (optional)")},minLines=2,maxLines=5)
+                    ExposedDropdownMenuBox(choosingTaskArea,{if(!savingTask) choosingTaskArea=it}) {
+                        OutlinedTextField(taskArea?.name.orEmpty(),{},readOnly=true,label={Text("Focus area")},
+                            supportingText={if(taskArea==null) Text(if(focusAreas.isEmpty()) "Add a focus area in Settings before creating a task." else "Choose a focus area for this task.")},
+                            modifier=Modifier.fillMaxWidth().testTag("task-focus-area").menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),enabled=!savingTask)
+                        ExposedDropdownMenu(choosingTaskArea,{choosingTaskArea=false}) {
+                            focusAreas.forEach {choice->DropdownMenuItem(text={Text(choice.name)},onClick={taskAreaId=choice.id;choosingTaskArea=false})}
+                        }
+                    }
                     if(taskError) Text("Couldn't save the task. Try again.",color=MaterialTheme.colorScheme.error,fontSize=12.sp)
                 }
                 SessionPanel.CONFIRM->SessionSheet("PROTECT YOUR ATTENTION","Ready for liftoff?","For the next ${sessionDurationLabel(minutes)}, make space for what truly matters.",{panel=SessionPanel.NONE},dismissible=!busy,actions={

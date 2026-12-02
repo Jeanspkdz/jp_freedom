@@ -70,11 +70,19 @@ fun OnboardingScreen(repository: FocusRepository, notificationsAllowed: Boolean,
         saving = true
         try {
             if (!reduced && session) delay(600)
-            withContext(Dispatchers.IO) {
+            val saved = withContext(Dispatchers.IO) {
+                if (!repository.saveFocusAreas(areas)) return@withContext false
                 repository.saveSettings(repository.settings().copy(studyHoursTargetMinutes = minutes))
-                repository.saveFocusAreas(areas)
                 DailyReviewReminder.saveTime(context, time)
                 repository.completeOnboarding()
+                true
+            }
+            if (!saved) {
+                failure = "Move tasks to another focus area before removing this one."
+                areas = withContext(Dispatchers.IO) { repository.focusAreas() }
+                destination = null
+                saving = false
+                return@LaunchedEffect
             }
             onComplete(session)
         } catch (_: Exception) {

@@ -10,14 +10,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.tasks.domain.Task
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TaskEditorSheet(initial:Task?,onDismiss:()->Unit,onSave:suspend(String,String)->String?) {
+fun TaskEditorSheet(
+    initial: Task? = null,
+    focusAreas: List<FocusArea>,
+    initialFocusAreaId: String? = initial?.focusAreaId,
+    onDismiss: () -> Unit,
+    onSave: suspend (Task) -> String?,
+) {
     var title by rememberSaveable(initial?.id) {mutableStateOf(initial?.title.orEmpty())}
     var description by rememberSaveable(initial?.id) {mutableStateOf(initial?.description.orEmpty())}
+    var focusAreaId by rememberSaveable(initial?.id) { mutableStateOf(initialFocusAreaId) }
+    var choosingArea by remember { mutableStateOf(false) }
+    val selectedArea = focusAreas.firstOrNull { it.id == focusAreaId }
     var saving by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
@@ -36,13 +46,26 @@ internal fun TaskEditorSheet(initial:Task?,onDismiss:()->Unit,onSave:suspend(Str
                     focusedBorderColor=TaskGold,unfocusedBorderColor=TaskLavender.copy(alpha=.23f),focusedLabelColor=TaskGold,unfocusedLabelColor=TaskMuted,cursorColor=TaskGold)
                 OutlinedTextField(title,{title=it;error=null},Modifier.fillMaxWidth(),label={Text(if(initial==null) "Title" else "New title")},singleLine=true,enabled=!saving,shape=RoundedCornerShape(12.dp),colors=inputColors)
                 OutlinedTextField(description,{description=it;error=null},Modifier.fillMaxWidth(),label={Text("Description (optional)")},minLines=2,maxLines=5,enabled=!saving,shape=RoundedCornerShape(12.dp),colors=inputColors)
+                ExposedDropdownMenuBox(expanded=choosingArea, onExpandedChange={if(!saving) choosingArea=it}) {
+                    OutlinedTextField(
+                        value=selectedArea?.name.orEmpty(), onValueChange={}, readOnly=true,
+                        label={Text("Focus area")},
+                        trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(choosingArea)},
+                        supportingText={if(selectedArea==null) Text(if(focusAreas.isEmpty()) "Add a focus area in Settings before creating a task." else "Choose a focus area for this task.")},
+                        modifier=Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled=!saving),
+                        enabled=!saving, shape=RoundedCornerShape(12.dp), colors=inputColors,
+                    )
+                    ExposedDropdownMenu(expanded=choosingArea,onDismissRequest={choosingArea=false}) {
+                        focusAreas.forEach { area -> DropdownMenuItem(text={Text(area.name)},onClick={focusAreaId=area.id;choosingArea=false;error=null}) }
+                    }
+                }
                 error?.let {Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp)}
             }
-            CreateTaskButton(label=if(saving) "Saving…" else if(initial==null) "Create task" else "Save",enabled=title.isNotBlank()&&!saving,shimmer=false,tag="task-editor-submit") {
+            CreateTaskButton(label=if(saving) "Saving…" else if(initial==null) "Create task" else "Save",enabled=title.isNotBlank()&&selectedArea!=null&&!saving,shimmer=false,tag="task-editor-submit") {
                 if(!saving) scope.launch {
                     saving=true
                     try {
-                        error=onSave(title.trim(),description.trim())
+                        error=onSave((initial ?: Task(title=title.trim())).copy(title=title.trim(),description=description.trim(),focusAreaId=selectedArea?.id))
                         if(error==null) onDismiss()
                     } finally {saving=false}
                 }
