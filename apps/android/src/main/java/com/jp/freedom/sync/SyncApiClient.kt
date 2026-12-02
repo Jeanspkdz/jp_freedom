@@ -5,6 +5,7 @@ import com.jp.freedom.domain.SyncSnapshot
 import com.jp.freedom.domain.StudyTimerSession
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.AllowedAppsList
+import com.jp.freedom.domain.SessionTaskSnapshot
 import java.time.Instant
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -14,6 +15,10 @@ import org.json.JSONObject
 data class ServerSnapshot(val revision: Long, val snapshot: SyncSnapshot)
 data class ServerStudySession(val revision: Long, val session: StudyTimerSession?, val supersededAttemptIds: List<String> = emptyList())
 
+internal fun interface SyncConnectionFactory {
+    fun open(url: URL): HttpURLConnection
+}
+
 sealed interface PutSnapshotResult {
     data class Accepted(val revision: Long) : PutSnapshotResult
     data object RevisionConflict : PutSnapshotResult
@@ -21,7 +26,19 @@ sealed interface PutSnapshotResult {
 
 class SyncFailure(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-class SyncApiClient(private val endpoint: String, private val writeToken: String) {
+class SyncApiClient private constructor(
+    private val endpoint: String,
+    private val writeToken: String,
+    private val connectionFactory: SyncConnectionFactory,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
+) {
+    constructor(endpoint: String, writeToken: String) : this(
+        endpoint, writeToken, SyncConnectionFactory { it.openConnection() as HttpURLConnection }, Unit,
+    )
+
+    internal constructor(endpoint: String, writeToken: String, connectionFactory: SyncConnectionFactory) : this(
+        endpoint, writeToken, connectionFactory, Unit,
+    )
     private val sessionEndpoint get() = endpoint.removeSuffix("/v1/snapshot").trimEnd('/') + "/v1/session"
     private val historyEndpoint get() = endpoint.removeSuffix("/v1/snapshot").trimEnd('/') + "/v1/history"
 
@@ -77,7 +94,7 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
     }
 
     private fun encodeStudySession(session: StudyTimerSession) = JSONObject().apply {
-        put("id", session.id); put("taskName", session.taskName)
+        put("id", session.id); put("taskName", boundedTaskName(session.taskName))
         put("taskId", session.taskId ?: JSONObject.NULL)
         put("startedAt", session.startedAt.toString()); put("durationMillis", session.durationMillis)
         put("allowedAppsListId", session.allowedAppsListId)
@@ -91,6 +108,11 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
         session.breakStartedAt?.let { put("breakStartedAt", it.toString()) }
         put("breakDurationMillis", session.breakDurationMillis); put("nextTask", session.nextTask)
         session.focusAreaId?.let { put("focusAreaId", it) }
+        session.selectedTasks?.let { tasks ->
+            put("selectedTasks", org.json.JSONArray().apply {
+                tasks.forEach { task -> put(JSONObject().put("taskId", task.taskId).put("title", task.title)) }
+            })
+        }
     }
 
     private fun decodeStudySession(value: JSONObject): StudyTimerSession {
@@ -111,11 +133,24 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
         actualMillis = value.optLong("actualMillis"),
         state = StudySessionState.valueOf(value.getString("state")),
         focusAreaId = value.optString("focusAreaId").takeIf(String::isNotBlank),
+        selectedTasks = value.optJSONArray("selectedTasks")?.let { tasks -> buildList {
+            for (index in 0 until tasks.length()) {
+                val task = tasks.getJSONObject(index)
+                add(SessionTaskSnapshot(task.getString("taskId"), task.getString("title")))
+            }
+        } } ?: if (value.has("selectedTasks") && !value.isNull("selectedTasks")) emptyList() else null,
         outcome = value.optString("outcome").takeIf(String::isNotBlank)?.let(com.jp.freedom.domain.SessionOutcome::valueOf),
         note = value.optString("note"), remaining = value.optString("remaining"),
         breakStartedAt = value.optString("breakStartedAt").takeIf(String::isNotBlank)?.let(Instant::parse),
         breakDurationMillis = value.optLong("breakDurationMillis"), nextTask = value.optString("nextTask"),
     )
+    }
+
+    private fun boundedTaskName(taskName: String): String {
+        if (taskName.length <= 200) return taskName
+        var end = 200
+        if (taskName[end - 1].isHighSurrogate() && taskName[end].isLowSurrogate()) end--
+        return taskName.substring(0, end)
     }
     fun getSnapshot(): ServerSnapshot {
         val response = request("GET")
@@ -152,7 +187,7 @@ class SyncApiClient(private val endpoint: String, private val writeToken: String
 
     private fun request(method: String, requestBody: String? = null, url: String = endpoint): HttpResponse {
         val connection = try {
-            URL(url).openConnection() as HttpURLConnection
+            connectionFactory.open(URL(url))
         } catch (error: Exception) {
             throw SyncFailure("The sync address is invalid.", error)
         }

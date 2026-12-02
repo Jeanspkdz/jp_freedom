@@ -35,7 +35,7 @@ internal fun SessionWorkspace(
     tasks: List<Task>,
     notificationPermissionDenied: Boolean,
     selectedAllowedAppsList: AllowedAppsList,
-    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, Task?) -> Unit,
+    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, List<Task>) -> Unit,
     onCreateTask: suspend (Task) -> Boolean,
     onOpenAllowedAppsLists: () -> Unit, onStop: () -> Unit,
     onResumeSession: () -> Unit,
@@ -55,7 +55,7 @@ internal fun SessionWorkspace(
     var minutes by rememberSaveable {mutableIntStateOf(60)}
     var range by rememberSaveable {mutableIntStateOf(120)}
     var panel by rememberSaveable {mutableStateOf(SessionPanel.NONE)}
-    var selectedTaskId by rememberSaveable {mutableStateOf<String?>(null)}
+    var selectedTaskIds by rememberSaveable {mutableStateOf<List<String>>(emptyList())}
     var areaId by rememberSaveable {mutableStateOf<String?>(null)}
     var collectionId by rememberSaveable(selectedAllowedAppsList.id) {mutableStateOf(selectedAllowedAppsList.id)}
     var taskTitle by rememberSaveable {mutableStateOf("")}
@@ -67,7 +67,8 @@ internal fun SessionWorkspace(
     var taskError by remember {mutableStateOf(false)}
     val createdTasks=remember {mutableStateListOf<Task>()}
     val availableTasks=(tasks+createdTasks).distinctBy {it.id}.filter {it.status==TaskStatus.OPEN&&!it.archived}
-    val task=availableTasks.firstOrNull {it.id==selectedTaskId}
+    val areaTasks=if(areaId==null) emptyList() else availableTasks.filter {it.focusAreaId==areaId}
+    val selectedTasks=areaTasks.filter {it.id in selectedTaskIds}
     val area=focusAreas.firstOrNull {it.id==areaId}
     val collections=(listOf(AllowedAppsList.ESSENTIALS)+allowedAppsLists+selectedAllowedAppsList).distinctBy {it.id}
     val collection=collections.firstOrNull {it.id==collectionId} ?: selectedAllowedAppsList
@@ -116,7 +117,7 @@ internal fun SessionWorkspace(
                                 SessionGlass {
                                     SessionRow(Icons.Outlined.Apps,"Allowed apps",collectionDescription(collection),onClick={panel=SessionPanel.APPS})
                                     SessionDivider()
-                                    SessionRow(Icons.Outlined.Checklist,"Link a task",task?.title ?: "Give your focus a purpose",if(task==null) "Optional" else "Linked",onClick={panel=SessionPanel.TASK})
+                                    SessionRow(Icons.Outlined.Checklist,"Choose tasks",selectedTasks.joinToString {it.title}.ifBlank {"Select one or more tasks"},if(selectedTasks.isEmpty()) "Required" else "${selectedTasks.size} selected",onClick={panel=SessionPanel.TASK})
                                     SessionDivider()
                                     SessionRow(Icons.Outlined.Public,"Focus area",area?.name ?: "Choose your direction",if(area==null) "Select" else "Selected",onClick={panel=SessionPanel.AREA})
                                 }
@@ -129,7 +130,7 @@ internal fun SessionWorkspace(
                             }
                             Column(Modifier.padding(top=12.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(13.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                 Text("ONE MOMENT. INFINITE POSSIBILITIES.",color=CosmicMuted,fontSize=9.sp,lineHeight=14.sp,letterSpacing=1.6.sp)
-                                CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Start session",enabled=!busy&&minutes in 1..MAX_SESSION_MINUTES,tag="start-focus-session",leadingIcon=Icons.Outlined.PlayArrow,trailingArrow=true) {panel=SessionPanel.CONFIRM}
+                                CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Start session",enabled=!busy&&minutes in 1..MAX_SESSION_MINUTES&&area!=null&&selectedTasks.isNotEmpty(),tag="start-focus-session",leadingIcon=Icons.Outlined.PlayArrow,trailingArrow=true) {panel=SessionPanel.CONFIRM}
                             }
                         }
                     }
@@ -141,16 +142,25 @@ internal fun SessionWorkspace(
                 SessionPanel.APPS->SessionSheet("A QUIETER DIGITAL WORLD","Allowed apps","Choose which collection of apps will remain available during your session.",{panel=SessionPanel.NONE},actions={SessionCancel("Manage collections") {panel=SessionPanel.NONE;onOpenAllowedAppsLists()}}) {
                     SessionGlass {collections.forEachIndexed {index,list->if(index>0) SessionDivider();SessionRow(Icons.Outlined.Apps,list.name,collectionDescription(list),selected=collection.id==list.id) {collectionId=list.id;onSelectAllowedAppsList(list);panel=SessionPanel.NONE}}}
                 }
-                SessionPanel.TASK->SessionSheet("ONE CLEAR INTENTION","Link a task","Connect this session to something you want to accomplish.",{panel=SessionPanel.NONE},actions={SessionCancel("Create task") {taskAreaId=area?.id;panel=SessionPanel.CREATE_TASK}}) {
+                SessionPanel.TASK->SessionSheet("ONE CLEAR INTENTION","Choose tasks","Tasks in one session must share a focus area. Finish the current timer before switching areas or starting a different task/session.",{panel=SessionPanel.NONE},actions={
+                    SessionCancel("Create task") {taskAreaId=area?.id;panel=SessionPanel.CREATE_TASK}
+                    SessionCancel("Done selecting tasks",enabled=area!=null) {panel=SessionPanel.NONE}
+                }) {
                     SessionGlass {
-                        SessionRow(Icons.Outlined.RemoveCircleOutline,"No task","Continue without a linked task",selected=task==null) {selectedTaskId=null;panel=SessionPanel.NONE}
-                        availableTasks.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Checklist,choice.title,choice.description.ifBlank {"Open task"},selected=choice.id==selectedTaskId) {selectedTaskId=choice.id;panel=SessionPanel.NONE}}
+                        if(area==null) Text("Choose a focus area first, then select its tasks.",Modifier.padding(14.dp),color=CosmicMuted,fontSize=12.sp)
+                        else if(areaTasks.isEmpty()) Text("No open tasks in ${area.name}. Create one to start a session.",Modifier.padding(14.dp),color=CosmicMuted,fontSize=12.sp)
+                        areaTasks.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Checklist,choice.title,choice.description.ifBlank {"Open task"},selected=choice.id in selectedTaskIds) {
+                            selectedTaskIds=if(choice.id in selectedTaskIds) selectedTaskIds-choice.id else selectedTaskIds+choice.id
+                        }}
                     }
                 }
                 SessionPanel.AREA->SessionSheet("CHOOSE YOUR DIRECTION","Focus area","Give this session a place in your personal universe.",{panel=SessionPanel.NONE},actions={SessionCancel("Manage focus areas") {panel=SessionPanel.NONE;onOpenFocusAreaSettings()}}) {
+                    Text("Tasks in one session must share a focus area. Finish the current timer before switching areas or starting a different task/session.",Modifier.padding(top=12.dp),color=CosmicMuted,fontSize=12.sp,lineHeight=18.sp)
                     SessionGlass {
-                        SessionRow(Icons.Outlined.Public,"Uncategorized","Continue without a focus area",selected=area==null) {areaId=null;panel=SessionPanel.NONE}
-                        focusAreas.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Public,choice.name,"Focus area",selected=areaId==choice.id) {areaId=choice.id;panel=SessionPanel.NONE}}
+                        focusAreas.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Public,choice.name,"Focus area",selected=areaId==choice.id) {
+                            if(areaId!=choice.id) selectedTaskIds=emptyList()
+                            areaId=choice.id;panel=SessionPanel.NONE
+                        }}
                     }
                     if(focusAreas.isEmpty()) Text("Add focus areas in Settings.",color=CosmicMuted,fontSize=12.sp)
                 }
@@ -160,7 +170,7 @@ internal fun SessionWorkspace(
                             savingTask=true
                             try {
                                 val created=Task(title=taskTitle.trim(),description=taskDescription.trim(),focusAreaId=taskArea?.id)
-                                if(onCreateTask(created)) {createdTasks+=created;selectedTaskId=created.id;taskTitle="";taskDescription="";taskError=false;panel=SessionPanel.NONE} else taskError=true
+                                if(onCreateTask(created)) {createdTasks+=created;selectedTaskIds=selectedTaskIds+created.id;areaId=taskArea?.id;taskTitle="";taskDescription="";taskError=false;panel=SessionPanel.NONE} else taskError=true
                             } finally {savingTask=false}
                         }
                     }
@@ -179,15 +189,15 @@ internal fun SessionWorkspace(
                     if(taskError) Text("Couldn't save the task. Try again.",color=MaterialTheme.colorScheme.error,fontSize=12.sp)
                 }
                 SessionPanel.CONFIRM->SessionSheet("PROTECT YOUR ATTENTION","Ready for liftoff?","For the next ${sessionDurationLabel(minutes)}, make space for what truly matters.",{panel=SessionPanel.NONE},dismissible=!busy,actions={
-                    CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Confirm & start",!busy,shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
-                        if(!startInProgress) onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)
+                    CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Confirm & start",!busy&&area!=null&&selectedTasks.isNotEmpty(),shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
+                        if(!startInProgress) onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,selectedTasks)
                     }
                     SessionCancel("Not yet",!busy) {panel=SessionPanel.NONE}
                 }) {
                     CelestialShield()
                     SessionGlass {
                         SummaryRow("Focus duration",sessionDurationLabel(minutes));SessionDivider();SummaryRow("Allowed apps",collection.name);SessionDivider();SummaryRow("Focus area",area?.name ?: "Uncategorized")
-                        if(task!=null) {SessionDivider();SummaryRow("Task",task.title)}
+                        selectedTasks.forEachIndexed {index,selected->SessionDivider();SummaryRow(if(index==0) "Tasks" else "",selected.title)}
                     }
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(CosmicGold.copy(alpha=.06f),RoundedCornerShape(8.dp))) {
                         Box(Modifier.width(1.dp).fillMaxHeight().background(CosmicGold.copy(alpha=.65f)))

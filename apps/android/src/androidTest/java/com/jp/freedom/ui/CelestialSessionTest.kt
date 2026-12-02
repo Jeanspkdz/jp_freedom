@@ -25,14 +25,15 @@ class CelestialSessionTest {
         var startedDuration:Duration?=null
         var chosen:AllowedAppsList?=null
         val list=AllowedAppsList(id="writing",name="Writing tools",packageNames=setOf("one.app","two.app"))
-        val task=Task(id="outline",title="Write an outline")
+        val task=Task(id="outline",title="Write an outline",focusAreaId="writing")
         val now=Instant.parse("2026-11-24T15:00:00Z")
         compose.setContent {
             var active by remember {mutableStateOf<StudyTimerSession?>(null)}
             FocusTheme {StudyTimerScreen(active,null,listOf(FocusArea("writing","Writing")),listOf(task),false,AllowedAppsList.ESSENTIALS,
-                onBack={},onStart={duration,apps,area,linked->starts++;startedDuration=duration;chosen=apps
-                    assertEquals("writing",area);assertEquals(task,linked)
-                    active=StudyTimerSession.start(linked!!.title,duration,apps,now).copy(taskId=linked.id,focusAreaId=area)
+                onBack={},onStart={duration,apps,area,linkedTasks->starts++;startedDuration=duration;chosen=apps
+                    assertEquals("writing",area);assertEquals(listOf(task),linkedTasks)
+                    val linked=linkedTasks.single()
+                    active=StudyTimerSession.start(linked.title,duration,apps,now).copy(taskId=linked.id,focusAreaId=area)
                 },onCreateTask={true},onOpenAllowedAppsLists={},onStop={},onResumeSession={},onOpenFocusAreaSettings={},onReview={_,_->},onEndBreak={},
                 clock={now},allowedAppsLists=listOf(list),accessibilityEnabled=true,
             )}

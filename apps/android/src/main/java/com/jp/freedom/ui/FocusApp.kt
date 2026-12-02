@@ -79,7 +79,7 @@ private data class TimerStartRequest(
     val duration: Duration,
     val allowedAppsList: AllowedAppsList,
     val focusAreaId: String?,
-    val task: Task?,
+    val tasks: List<Task>,
 )
 
 @Composable
@@ -137,11 +137,11 @@ fun FocusApp(
         timerStartError = "Enable all phone protections in Settings before starting a session."
         return false
     }
-    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, task: Task?) {
+    fun persistTimerStart(duration: Duration, allowedAppsList: AllowedAppsList, focusAreaId: String?, tasks: List<Task>) {
         if (!requirePhoneProtections()) return
         scope.launch {
             try {
-                val started = withContext(Dispatchers.IO) { studyTimerController.start(duration, allowedAppsList, focusAreaId, task) }
+                val started = withContext(Dispatchers.IO) { studyTimerController.startWithTasks(duration, allowedAppsList, focusAreaId, tasks) }
                 if (started != null) {
                     studySession = started
                     pendingReview = null
@@ -169,14 +169,14 @@ fun FocusApp(
     var notificationPermissionDenied by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationPermissionDenied = !granted
-        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.task) }
+        if (granted) queuedTimerStart?.let { request -> persistTimerStart(request.duration, request.allowedAppsList, request.focusAreaId, request.tasks) }
         else if (queuedTimerStart != null) {
             timerStartBusy = false
             timerStartError = "Notification permission is needed to start this session. Enable notifications and try again."
         }
         queuedTimerStart = null
     }
-    val startTimer: (Duration, AllowedAppsList, String?, Task?) -> Unit = start@{ duration, allowedAppsList, focusAreaId, task ->
+    val startTimer: (Duration, AllowedAppsList, String?, List<Task>) -> Unit = start@{ duration, allowedAppsList, focusAreaId, tasks ->
         if(timerStartBusy) return@start
         timerStartBusy = true
         timerStartError = null
@@ -186,9 +186,9 @@ fun FocusApp(
             return@start
         }
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, task)
+            queuedTimerStart = TimerStartRequest(duration, allowedAppsList, focusAreaId, tasks)
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else persistTimerStart(duration, allowedAppsList, focusAreaId, task)
+        } else persistTimerStart(duration, allowedAppsList, focusAreaId, tasks)
     }
     val notificationsAllowed = (Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&

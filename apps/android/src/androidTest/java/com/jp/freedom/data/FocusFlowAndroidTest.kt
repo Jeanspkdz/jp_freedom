@@ -11,6 +11,7 @@ import com.jp.freedom.domain.FocusArea
 import com.jp.freedom.domain.SessionOutcome
 import com.jp.freedom.domain.StudySessionState
 import com.jp.freedom.domain.StudyTimerSession
+import com.jp.freedom.domain.SessionTaskSnapshot
 import com.jp.freedom.tasks.domain.Task
 import com.jp.freedom.tasks.domain.TaskSaveResult
 import com.jp.freedom.tasks.domain.TaskMutationResult
@@ -184,7 +185,13 @@ class FocusFlowAndroidTest {
             val reopened = FocusRepository(context)
             assertEquals(renamed, reopened.tasks().single())
             val linked = reopened.studySessions().single()
-            assertEquals(session.copy(state = StudySessionState.REVIEWED), linked)
+            assertEquals(
+                session.copy(
+                    state = StudySessionState.REVIEWED,
+                    selectedTasks = listOf(SessionTaskSnapshot(task.id, task.title)),
+                ),
+                linked,
+            )
             assertEquals(task.id, linked.taskId)
             assertEquals(15 * 60_000L, linked.actualMillis)
             assertEquals("Wrote the outline", linked.note)
@@ -237,7 +244,11 @@ class FocusFlowAndroidTest {
             assertEquals(TaskSaveResult.Saved, repository.saveTask(task))
             val selected = StudyTimerSession.start(
                 task.title, Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, Instant.parse("2026-11-10T12:00:00Z"),
-            ).copy(taskId = task.id)
+            ).copy(
+                taskId = task.id,
+                focusAreaId = "math",
+                selectedTasks = listOf(SessionTaskSnapshot(task.id, task.title)),
+            )
             assertEquals(true, repository.startStudySession(selected))
 
             val legacy = StudyTimerSession(
@@ -249,6 +260,8 @@ class FocusFlowAndroidTest {
 
             val reopened = FocusRepository(context)
             assertEquals(task.id, reopened.activeStudySession()?.taskId)
+            assertEquals("math", reopened.activeStudySession()?.focusAreaId)
+            assertEquals(listOf(SessionTaskSnapshot(task.id, task.title)), reopened.activeStudySession()?.selectedTasks)
             val restoredLegacy = reopened.studySessions().single { it.id == legacy.id }
             assertEquals(legacy.taskName, restoredLegacy.taskName)
             assertEquals(legacy.durationMillis, restoredLegacy.durationMillis)
@@ -257,6 +270,101 @@ class FocusFlowAndroidTest {
         } finally {
             context.deleteDatabase("jp-freedom.db")
         }
+    }
+
+    @Test fun multiTaskSelectionAndFrozenAreaSurviveRepositoryRestart() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            repository.saveFocusAreas(listOf(FocusArea("math", "Math"), FocusArea("writing", "Writing")))
+            val selectedTasks = listOf(
+                Task(id = "read", title = "Read", focusAreaId = "math"),
+                Task(id = "practice", title = "Practice", focusAreaId = "math"),
+            )
+            selectedTasks.forEach { assertEquals(TaskSaveResult.Saved, repository.saveTask(it)) }
+            val selected = StudyTimerSession.start(
+                "Read", Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, Instant.parse("2026-11-10T12:00:00Z"),
+            ).copy(
+                id = "multi-task-session", taskId = "read", taskName = "Read", focusAreaId = "math",
+                selectedTasks = selectedTasks.map { SessionTaskSnapshot(it.id, it.title) },
+            )
+
+            assertEquals(true, repository.startStudySession(selected))
+            val restored = FocusRepository(context).activeStudySession()!!
+
+            assertEquals("math", restored.focusAreaId)
+            assertEquals(listOf(SessionTaskSnapshot("read", "Read"), SessionTaskSnapshot("practice", "Practice")), restored.selectedTasks)
+        } finally { context.deleteDatabase("jp-freedom.db") }
+    }
+
+    @Test fun staleSameIdLifecycleEchoCannotReplaceFrozenTaskOrAreaAttribution() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            repository.saveFocusAreas(listOf(FocusArea("math", "Math"), FocusArea("writing", "Writing")))
+            val original = listOf(SessionTaskSnapshot("read", "Read"), SessionTaskSnapshot("practice", "Practice"))
+            val active = StudyTimerSession.start(
+                "Read", Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, Instant.parse("2026-11-10T12:00:00Z"),
+            ).copy(id = "frozen-session", taskId = "read", focusAreaId = "math", selectedTasks = original)
+            repository.saveStudySession(active)
+
+            repository.saveStudySession(active.copy(
+                taskId = "stale-task", taskName = "Stale echo", focusAreaId = "writing",
+                selectedTasks = listOf(SessionTaskSnapshot("stale-task", "Stale echo")),
+                state = StudySessionState.PENDING_REVIEW, endedAt = active.startedAt.plusSeconds(300), actualMillis = 300_000,
+            ))
+            val restored = FocusRepository(context).pendingStudyReview()!!
+
+            assertEquals(StudySessionState.PENDING_REVIEW, restored.state)
+            assertEquals("math", restored.focusAreaId)
+            assertEquals(original, restored.selectedTasks)
+            assertEquals("read", restored.taskId)
+        } finally { context.deleteDatabase("jp-freedom.db") }
+    }
+
+    @Test fun startRevalidatesEverySelectedTaskBeforeCreatingTheSession() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            repository.saveFocusAreas(listOf(FocusArea("math", "Math")))
+            val tasks = listOf(Task(id = "read", title = "Read", focusAreaId = "math"), Task(id = "practice", title = "Practice", focusAreaId = "math"))
+            tasks.forEach { assertEquals(TaskSaveResult.Saved, repository.saveTask(it)) }
+            val request = StudyTimerSession.start("Read", Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS, Instant.now())
+                .copy(taskId = "read", taskName = "Read", focusAreaId = "math", selectedTasks = tasks.map { SessionTaskSnapshot(it.id, it.title) })
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(tasks[1].copy(status = TaskStatus.COMPLETED)))
+
+            org.junit.Assert.assertFalse(repository.startStudySession(request))
+            assertEquals(null, repository.activeStudySession())
+        } finally { context.deleteDatabase("jp-freedom.db") }
+    }
+
+    @Test fun everySelectedTaskIsLockedUntilReviewAndCanMoveAfterwardWithoutChangingHistory() {
+        val context = isolatedContext()
+        context.deleteDatabase("jp-freedom.db")
+        try {
+            val repository = FocusRepository(context)
+            repository.saveFocusAreas(listOf(FocusArea("math", "Math"), FocusArea("writing", "Writing")))
+            val tasks = listOf(Task(id = "read", title = "Read", focusAreaId = "math"), Task(id = "practice", title = "Practice", focusAreaId = "math"))
+            tasks.forEach { assertEquals(TaskSaveResult.Saved, repository.saveTask(it)) }
+            val session = StudyTimerSession.start("Read", Duration.ofMinutes(30), AllowedAppsList.ESSENTIALS, Instant.now())
+                .copy(taskId = "read", taskName = "Read", focusAreaId = "math", selectedTasks = tasks.map { SessionTaskSnapshot(it.id, it.title) })
+            assertEquals(true, repository.startStudySession(session))
+
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(tasks[1].copy(focusAreaId = "writing")))
+            repository.saveStudySession(session.copy(state = StudySessionState.PENDING_REVIEW, endedAt = session.startedAt.plusSeconds(300), actualMillis = 300_000))
+            assertEquals(TaskMutationResult.TaskInUse, repository.updateTask(tasks[1].copy(focusAreaId = "writing")))
+            repository.saveStudySession(session.copy(state = StudySessionState.REVIEWED, endedAt = session.startedAt.plusSeconds(300), actualMillis = 300_000))
+
+            val movedAndRenamed = tasks[1].copy(title = "Practice revised", focusAreaId = "writing")
+            assertEquals(TaskMutationResult.Saved, repository.updateTask(movedAndRenamed))
+            assertEquals(movedAndRenamed, FocusRepository(context).tasks().single { it.id == "practice" })
+            val history = FocusRepository(context).studySessions().single()
+            assertEquals("math", history.focusAreaId)
+            assertEquals(tasks.map { SessionTaskSnapshot(it.id, it.title) }, history.selectedTasks)
+        } finally { context.deleteDatabase("jp-freedom.db") }
     }
 
     @Test fun taskCannotBeMutatedWhileItsLinkedSessionIsResting() {
@@ -325,7 +433,7 @@ class FocusFlowAndroidTest {
             assertEquals("English", area.name)
 
             SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("jp-freedom.db"), null).use { db ->
-                assertEquals(25, db.version)
+                assertEquals(26, db.version)
                 db.query("focus_areas", arrayOf("id", "name", "position"), null, null, null, null, null).use { cursor ->
                     assertEquals(1, cursor.count)
                     assertEquals(setOf("id", "name", "position"), (0 until cursor.columnCount).map { cursor.getColumnName(it) }.toSet())

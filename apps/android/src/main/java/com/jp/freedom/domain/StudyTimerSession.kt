@@ -10,6 +10,10 @@ import java.time.ZonedDateTime
 enum class StudySessionState { ACTIVE, PENDING_REVIEW, REST_OFFERED, BREAKING, REVIEWED }
 enum class SessionOutcome { FINISHED, NOT_FINISHED }
 
+data class SessionTaskSnapshot(val taskId: String, val title: String)
+
+
+
 data class StudyTimerSession(
     val id: String,
     val taskName: String,
@@ -34,7 +38,12 @@ data class StudyTimerSession(
     val profileName: String = "Essentials only",
     val allowedPackages: Set<String>? = null,
     val accessProfile: AccessProfile = AccessProfile.ESSENTIALS_ONLY,
+    /** Null means the payload predates task snapshots; an empty list is an explicit empty selection. */
+    val selectedTasks: List<SessionTaskSnapshot>? = null,
 ) {
+    fun sessionTaskSnapshots(): List<SessionTaskSnapshot> = selectedTasks
+        ?: listOfNotNull(taskId?.let { SessionTaskSnapshot(it, taskName) })
+
     companion object {
         fun start(taskName: String, duration: Duration, allowedAppsList: AllowedAppsList, now: Instant) =
             StudyTimerSession(
@@ -105,6 +114,8 @@ object StudyTimerPolicy {
                 id = session.id,
                 taskName = session.taskName,
                 taskId = session.taskId,
+                focusAreaId = session.focusAreaId,
+                selectedTasks = session.selectedTasks,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,
@@ -120,6 +131,8 @@ object StudyTimerPolicy {
                 id = session.id,
                 taskName = session.taskName,
                 taskId = session.taskId,
+                focusAreaId = session.focusAreaId,
+                selectedTasks = session.selectedTasks,
                 durationMillis = durationMillis,
                 accessProfile = session.accessProfile,
                 profileId = session.profileId,

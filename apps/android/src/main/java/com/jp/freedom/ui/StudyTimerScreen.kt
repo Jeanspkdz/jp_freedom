@@ -14,7 +14,7 @@ fun StudyTimerScreen(
     tasks: List<Task>,
     notificationPermissionDenied: Boolean,
     selectedAllowedAppsList: AllowedAppsList,
-    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, Task?) -> Unit,
+    onBack: () -> Unit, onStart: (Duration, AllowedAppsList, String?, List<Task>) -> Unit,
     onCreateTask: suspend (Task) -> Boolean,
     onOpenAllowedAppsLists: () -> Unit, onStop: () -> Unit,
     onResumeSession: () -> Unit,
