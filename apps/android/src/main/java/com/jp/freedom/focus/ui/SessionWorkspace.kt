@@ -90,13 +90,13 @@ internal fun SessionWorkspace(
                     (fadeIn(tween(if(reduced) 0 else 450))+scaleIn(tween(if(reduced) 0 else 500),initialScale=.98f)) togetherWith fadeOut(tween(if(reduced) 0 else 250))
                 },label="Focus journey") {destination->
                     when(destination) {
-                        "follow-up"->ExistingSessionFollowUp(session,pendingReview,onBack,onResumeSession,onReview,onStartRest,onSkipRest,onEndBreak,clock)
+                        "follow-up"->ExistingSessionFollowUp(session,pendingReview,onBack,onResumeSession,onReview,onStartRest,onSkipRest,onEndBreak,clock,focusAreas.firstOrNull { it.id == pendingReview?.focusAreaId }?.name)
                         "active"->session?.let {active->ActiveFocusSession(active,now,focusAreas,accessibilityEnabled,onStop,onBack)}
                         else->Column(Modifier.fillMaxSize().padding(horizontal=24.dp)) {
                             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 SessionHeading("A MOMENT FOR YOURSELF","Find your focus.","Leave the noise behind.\nMake this time yours.")
                                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {CelestialDurationSelector(minutes,range) {minutes=it}}
-                                if(range>120) Text("Custom orbit · ${sessionDurationLabel(range)} range",Modifier.align(Alignment.CenterHorizontally),color=CosmicGold,fontSize=11.sp)
+                                if(range>120) Text("Custom orbit Â· ${sessionDurationLabel(range)} range",Modifier.align(Alignment.CenterHorizontally),color=CosmicGold,fontSize=11.sp)
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                     StudyTimerPolicy.PRESETS.forEach {preset->val m=preset.toMinutes().toInt();val selected=minutes==m
                                         FilterChip(selected=selected,onClick={minutes=m;range=120},label={Text(shortDuration(m),fontSize=12.sp,lineHeight=18.sp)},modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(11.dp),
@@ -124,7 +124,7 @@ internal fun SessionWorkspace(
                             }
                             Column(Modifier.padding(top=12.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(13.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                 Text("ONE MOMENT. INFINITE POSSIBILITIES.",color=CosmicMuted,fontSize=9.sp,lineHeight=14.sp,letterSpacing=1.6.sp)
-                                CosmicPrimaryButton(if(busy) "Starting…" else "Start session",enabled=!busy&&minutes in 1..MAX_SESSION_MINUTES,tag="start-focus-session",leadingIcon=Icons.Outlined.PlayArrow,trailingArrow=true) {panel=SessionPanel.CONFIRM}
+                                CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Start session",enabled=!busy&&minutes in 1..MAX_SESSION_MINUTES,tag="start-focus-session",leadingIcon=Icons.Outlined.PlayArrow,trailingArrow=true) {panel=SessionPanel.CONFIRM}
                             }
                         }
                     }
@@ -150,7 +150,7 @@ internal fun SessionWorkspace(
                     if(focusAreas.isEmpty()) Text("Add focus areas in Settings.",color=CosmicMuted,fontSize=12.sp)
                 }
                 SessionPanel.CREATE_TASK->SessionSheet("ONE CLEAR INTENTION","Create task","Give your next step a little direction.",{panel=SessionPanel.TASK},dismissible=!savingTask,actions={
-                    CosmicPrimaryButton(if(savingTask) "Saving…" else "Create and select",taskTitle.isNotBlank()&&!savingTask,shimmer=false,tag="create-session-task") {
+                    CosmicPrimaryButton(if(savingTask) "Savingâ€¦" else "Create and select",taskTitle.isNotBlank()&&!savingTask,shimmer=false,tag="create-session-task") {
                         if(!savingTask) scope.launch {
                             savingTask=true
                             try {
@@ -166,7 +166,7 @@ internal fun SessionWorkspace(
                     if(taskError) Text("Couldn't save the task. Try again.",color=MaterialTheme.colorScheme.error,fontSize=12.sp)
                 }
                 SessionPanel.CONFIRM->SessionSheet("PROTECT YOUR ATTENTION","Ready for liftoff?","For the next ${sessionDurationLabel(minutes)}, make space for what truly matters.",{panel=SessionPanel.NONE},dismissible=!busy,actions={
-                    CosmicPrimaryButton(if(busy) "Starting…" else "Confirm & start",!busy,shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
+                    CosmicPrimaryButton(if(busy) "Startingâ€¦" else "Confirm & start",!busy,shimmer=false,tag="confirm-focus-session",leadingIcon=Icons.Outlined.Lock) {
                         if(!startInProgress) onStart(Duration.ofMinutes(minutes.toLong()),collection,area?.id,task)
                     }
                     SessionCancel("Not yet",!busy) {panel=SessionPanel.NONE}
@@ -229,6 +229,6 @@ private fun ActiveFocusSession(session:StudyTimerSession,now:Instant,areas:List<
     }
 }
 
-private fun collectionDescription(list:AllowedAppsList)=if(list.id==AllowedAppsList.ESSENTIALS_ID) "${list.name} · phone, messages and system functions" else "${list.name} · ${list.packageNames.size} apps"
+private fun collectionDescription(list:AllowedAppsList)=if(list.id==AllowedAppsList.ESSENTIALS_ID) "${list.name} Â· phone, messages and system functions" else "${list.name} Â· ${list.packageNames.size} apps"
 private fun shortDuration(minutes:Int)=when {minutes<60->"${minutes}m";minutes%60==0->"${minutes/60}h";else->"${minutes/60}h ${minutes%60}m"}
 private fun clockLabel(duration:Duration)="%02d:%02d".format(duration.toHours(),duration.toMinutes()%60)
