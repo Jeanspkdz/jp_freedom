@@ -80,9 +80,12 @@ import kotlinx.coroutines.launch
 internal fun ExistingSessionFollowUp(
     session:StudyTimerSession?,pendingReview:StudyTimerSession?,onBack:()->Unit,onResumeSession:()->Unit,
     onReview:(String,Boolean)->Unit,onStartRest:()->Unit,onSkipRest:()->Unit,onEndBreak:()->Unit,clock:()->Instant,focusAreaName:String?=null,
+    onReviewTasks: ((String, Set<String>) -> Unit)? = null,
 ) {
     var note by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) { mutableStateOf(pendingReview?.note.orEmpty()) }
-    var completeTask by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) {mutableStateOf(false)}
+    var completedTaskIds by androidx.compose.runtime.saveable.rememberSaveable(pendingReview?.id) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
     var clockTick by remember {mutableIntStateOf(0)}
     LaunchedEffect(session?.id,pendingReview?.id) {while(true) {delay(1000);clockTick++}}
     if (pendingReview != null && pendingReview.state != StudySessionState.REST_OFFERED) {
@@ -113,10 +116,19 @@ internal fun ExistingSessionFollowUp(
                     ReviewSummaryRow(Icons.Filled.CheckCircle, "Task", pendingReview.taskName.ifBlank { "No task selected" })
                 }
             }
-            if (pendingReview.taskId != null) {
-                Row(Modifier.fillMaxWidth().clickable { completeTask = !completeTask }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = completeTask, onCheckedChange = { completeTask = it })
-                    Text("Mark task complete")
+            pendingReview.sessionTaskSnapshots().forEach { task ->
+                val checked = task.taskId in completedTaskIds
+                Row(Modifier.fillMaxWidth().clickable {
+                    completedTaskIds = if (checked) completedTaskIds - task.taskId else completedTaskIds + task.taskId
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { value ->
+                            completedTaskIds = if (value) completedTaskIds + task.taskId else completedTaskIds - task.taskId
+                        },
+                        modifier = Modifier.semantics { contentDescription = "Complete ${task.title}" },
+                    )
+                    Text(if (pendingReview.sessionTaskSnapshots().size == 1) "Mark task complete" else task.title)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -135,7 +147,10 @@ internal fun ExistingSessionFollowUp(
                     focusedContainerColor = androidx.compose.ui.graphics.Color(0xFF29233F).copy(alpha = .6f),
                     unfocusedBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = .65f)),
                 minLines = 2)
-            Button(onClick = { onReview(note, completeTask) },
+            Button(onClick = {
+                if (onReviewTasks != null) onReviewTasks(note, completedTaskIds)
+                else onReview(note, pendingReview.taskId in completedTaskIds)
+            },
                 modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp)) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
@@ -150,7 +165,7 @@ internal fun ExistingSessionFollowUp(
         when {
                 pendingReview?.state == StudySessionState.REST_OFFERED -> {
                     TallyMascot(Modifier.align(Alignment.CenterHorizontally),size=144.dp,mood=MascotMood.RESTING,
-                        reaction=if(completeTask) MascotReaction.CELEBRATE else MascotReaction.ACKNOWLEDGE,eventKey="session-reviewed:${pendingReview.id}")
+                        reaction=if(completedTaskIds.isNotEmpty()) MascotReaction.CELEBRATE else MascotReaction.ACKNOWLEDGE,eventKey="session-reviewed:${pendingReview.id}")
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Review saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("Would you like to take a ${pendingReview.breakDurationMillis / 60_000} minute rest?", color = MaterialTheme.colorScheme.onSurfaceVariant)

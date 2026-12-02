@@ -40,6 +40,8 @@ data class StudyTimerSession(
     val accessProfile: AccessProfile = AccessProfile.ESSENTIALS_ONLY,
     /** Null means the payload predates task snapshots; an empty list is an explicit empty selection. */
     val selectedTasks: List<SessionTaskSnapshot>? = null,
+    /** Tasks marked complete during this session's saved review. */
+    val completedTaskIds: Set<String> = emptySet(),
 ) {
     fun sessionTaskSnapshots(): List<SessionTaskSnapshot> = selectedTasks
         ?: listOfNotNull(taskId?.let { SessionTaskSnapshot(it, taskName) })

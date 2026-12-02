@@ -105,6 +105,7 @@ class SyncApiClient private constructor(
         put("actualMillis", session.actualMillis)
         session.outcome?.let { put("outcome", it.name) }
         put("note", session.note); put("remaining", session.remaining)
+        put("completedTaskIds", org.json.JSONArray(session.completedTaskIds.sorted()))
         session.breakStartedAt?.let { put("breakStartedAt", it.toString()) }
         put("breakDurationMillis", session.breakDurationMillis); put("nextTask", session.nextTask)
         session.focusAreaId?.let { put("focusAreaId", it) }
@@ -140,6 +141,9 @@ class SyncApiClient private constructor(
             }
         } } ?: if (value.has("selectedTasks") && !value.isNull("selectedTasks")) emptyList() else null,
         outcome = value.optString("outcome").takeIf(String::isNotBlank)?.let(com.jp.freedom.domain.SessionOutcome::valueOf),
+        completedTaskIds = value.optJSONArray("completedTaskIds")?.let { tasks ->
+            buildSet { for (index in 0 until tasks.length()) add(tasks.getString(index)) }
+        } ?: emptySet(),
         note = value.optString("note"), remaining = value.optString("remaining"),
         breakStartedAt = value.optString("breakStartedAt").takeIf(String::isNotBlank)?.let(Instant::parse),
         breakDurationMillis = value.optLong("breakDurationMillis"), nextTask = value.optString("nextTask"),

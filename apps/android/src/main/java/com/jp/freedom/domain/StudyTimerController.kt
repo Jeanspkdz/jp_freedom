@@ -113,8 +113,15 @@ class StudyTimerController(
 
     fun review(note: String, completeTask: Boolean, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
         store.pendingStudyReview()?.let { pending ->
-            if (completeTask) pending.taskId?.let(store::completeTask)
+            review(note, if (completeTask) setOfNotNull(pending.taskId) else emptySet(), breakDuration)
+        }
+
+    fun review(note: String, completedTaskIds: Set<String>, breakDuration: Duration = Duration.ofMinutes(15)): StudyTimerSession? =
+        store.pendingStudyReview()?.let { pending ->
+            val selectedIds = pending.sessionTaskSnapshots().map(SessionTaskSnapshot::taskId).toSet()
+            val completed = completedTaskIds.intersect(selectedIds).filterTo(mutableSetOf(), store::completeTask)
             pending.copy(
+                completedTaskIds = completed,
                 note = note.trim(),
                 completionStatus = null,
                 outcome = null,

@@ -23,6 +23,7 @@ class SyncApiClientTest {
         ).copy(
             taskId = "task-1", taskName = "Read", focusAreaId = "math",
             selectedTasks = listOf(SessionTaskSnapshot("task-1", "Read"), SessionTaskSnapshot("task-2", "Practice")),
+            completedTaskIds = setOf("task-2"),
         )
         val capturedRequest = AtomicReference<JSONObject>()
         val putServer = oneShotServer(JSONObject().put("revision", 2).toString()) { body -> capturedRequest.set(JSONObject(body)) }
@@ -44,6 +45,7 @@ class SyncApiClientTest {
         assertNotNull(received)
         assertEquals("math", received?.focusAreaId)
         assertEquals(session.selectedTasks, received?.selectedTasks)
+        assertEquals(session.completedTaskIds, received?.completedTaskIds)
         assertEquals(AccessProfile.ESSENTIALS_ONLY, received?.accessProfile)
     }
 

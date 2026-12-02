@@ -104,6 +104,7 @@ object SyncSnapshotCodec {
                     put("actualMillis", session.actualMillis)
                     put("state", session.state.name)
                     put("completionStatus", session.completionStatus?.name ?: JSONObject.NULL)
+                    put("completedTaskIds", JSONArray(session.completedTaskIds.sorted()))
                     put("note", session.note)
                     put("remaining", session.remaining)
                     put("breakStartedAt", session.breakStartedAt?.toString() ?: JSONObject.NULL)
@@ -212,6 +213,9 @@ object SyncSnapshotCodec {
                     actualMillis = entry.optLong("actualMillis"),
                     state = StudySessionState.valueOf(entry.getString("state")),
                     completionStatus = entry.optString("completionStatus").takeIf { it.isNotBlank() && it != "null" }?.let(CompletionStatus::valueOf),
+                    completedTaskIds = entry.optJSONArray("completedTaskIds")?.let { values ->
+                        buildSet { for (taskIndex in 0 until values.length()) add(values.getString(taskIndex)) }
+                    } ?: emptySet(),
                     note = entry.optString("note"),
                     remaining = entry.optString("remaining"),
                     breakStartedAt = entry.optString("breakStartedAt").takeIf { it.isNotBlank() && it != "null" }?.let(Instant::parse),

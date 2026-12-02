@@ -235,8 +235,8 @@ class FocusRepository(context: Context) : StudySessionStore {
 
     private fun hasInUseSessionForTask(db: SQLiteDatabase, taskId: String): Boolean {
         val activeIds = db.query(
-            "study_sessions", arrayOf("id"), "state IN (?, ?, ?, ?)",
-            arrayOf(StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name, StudySessionState.REST_OFFERED.name, StudySessionState.BREAKING.name),
+            "study_sessions", arrayOf("id"), "state IN (?, ?)",
+            arrayOf(StudySessionState.ACTIVE.name, StudySessionState.PENDING_REVIEW.name),
             null, null, null,
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
         return activeIds.any { id -> readStudySession(db, "id = ?", arrayOf(id))?.sessionTaskSnapshots()?.any { it.taskId == taskId } == true }
@@ -376,6 +376,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             frozenSession.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
             frozenSession.selectedTasks?.let { put("selected_tasks_json", encodeSessionTasks(it).toString()) }
                 ?: putNull("selected_tasks_json")
+            put("completed_task_ids_json", JSONArray(frozenSession.completedTaskIds.sorted()).toString())
         }
         val db = database.writableDatabase
         db.insertWithOnConflict("study_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
@@ -508,6 +509,9 @@ class FocusRepository(context: Context) : StudySessionStore {
                 focusAreaId = cursor.getColumnIndexOrThrow("focus_area_id").let { if (cursor.isNull(it)) null else cursor.getString(it) },
                 selectedTasks = cursor.getColumnIndexOrThrow("selected_tasks_json").let { index ->
                     if (cursor.isNull(index)) null else decodeSessionTasks(cursor.getString(index))
+                },
+                completedTaskIds = cursor.getColumnIndexOrThrow("completed_task_ids_json").let { index ->
+                    if (cursor.isNull(index)) emptySet() else cursor.getString(index).toPackageSet()
                 },
             )
         }
@@ -994,6 +998,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             session.focusAreaId?.let { put("focus_area_id", it) } ?: putNull("focus_area_id")
             session.selectedTasks?.let { put("selected_tasks_json", encodeSessionTasks(it).toString()) }
                 ?: putNull("selected_tasks_json")
+            put("completed_task_ids_json", JSONArray(session.completedTaskIds.sorted()).toString())
             put("allowed_list_id", session.allowedAppsListId)
             put("allowed_list_name", session.allowedAppsListName)
             put("allowed_packages", JSONArray((session.allowedPackages ?: session.allowedAppPackages).sorted()).toString())
@@ -1009,6 +1014,7 @@ class FocusRepository(context: Context) : StudySessionStore {
             taskName = firstTask?.title ?: previous.taskName,
             focusAreaId = previous.focusAreaId ?: incoming.focusAreaId,
             selectedTasks = previousTasks ?: incoming.selectedTasks,
+            completedTaskIds = previous.completedTaskIds.ifEmpty { incoming.completedTaskIds },
         )
     }
 
@@ -1145,6 +1151,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 db.delete(TABLE_TASKS, "focus_area_id IS NULL OR trim(focus_area_id) = ''", null)
             }
             if (oldVersion < 26) addColumnIfMissing(db, "study_sessions", "selected_tasks_json", "TEXT")
+            if (oldVersion < 27) addColumnIfMissing(db, "study_sessions", "completed_task_ids_json", "TEXT NOT NULL DEFAULT '[]'")
         }
 
         private fun createTaskTable(db: SQLiteDatabase) {
@@ -1226,6 +1233,7 @@ class FocusRepository(context: Context) : StudySessionStore {
                 completion_status TEXT, note TEXT NOT NULL DEFAULT '', remaining TEXT NOT NULL DEFAULT '',
                 break_started_at INTEGER, break_duration_ms INTEGER NOT NULL DEFAULT 0, next_task TEXT NOT NULL DEFAULT '',
                 selected_tasks_json TEXT,
+                completed_task_ids_json TEXT NOT NULL DEFAULT '[]',
                 profile_id TEXT, profile_name TEXT NOT NULL DEFAULT 'Essentials only',
                 allowed_packages TEXT NOT NULL DEFAULT '[]', focus_area_id TEXT,
                 allowed_list_id TEXT NOT NULL DEFAULT 'essentials',
@@ -1352,7 +1360,7 @@ class FocusRepository(context: Context) : StudySessionStore {
 
         companion object {
             private const val DATABASE_NAME = "jp-freedom.db"
-            private const val DATABASE_VERSION = 26
+            private const val DATABASE_VERSION = 27
         }
     }
 

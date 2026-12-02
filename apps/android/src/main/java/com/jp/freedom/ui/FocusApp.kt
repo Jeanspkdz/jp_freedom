@@ -635,10 +635,11 @@ fun FocusApp(
                     }
                 }
             },
-            onReview = { note, completeTask ->
+            onReview = { _, _ -> },
+            onReviewTasks = { note, completedTaskIds ->
                 scope.launch {
                     val reviewed = withContext(Dispatchers.IO) {
-                        studyTimerController.review(note, completeTask, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
+                        studyTimerController.review(note, completedTaskIds, Duration.ofMinutes(focusSettings.breakMinutes.toLong()))
                     }
                     tasks = withContext(Dispatchers.IO) { repository.tasks() }
                     com.jp.freedom.enforcement.StudySessionNotifier.dismiss(context)

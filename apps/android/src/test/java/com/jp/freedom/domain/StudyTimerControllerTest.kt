@@ -92,6 +92,35 @@ class StudyTimerControllerTest {
         assertEquals(listOf("task-1"), store.completedTaskIds)
     }
 
+    @Test fun reviewCompletesOnlyCheckedTasksAndKeepsSessionSnapshotsAndTime() {
+        val store = MemorySessionStore()
+        val start = Instant.parse("2026-11-10T12:00:00Z")
+        val controller = StudyTimerController(store, Clock.fixed(start, ZoneOffset.UTC))
+        val started = controller.startWithTasks(
+            Duration.ofMinutes(60), AllowedAppsList.ESSENTIALS, "math",
+            listOf(
+                Task(id = "read", title = "Read chapter", focusAreaId = "math"),
+                Task(id = "practice", title = "Solve exercises", focusAreaId = "math"),
+            ),
+        )!!
+        val endedAt = Instant.parse("2026-11-10T12:17:23Z")
+        StudyTimerController(store, Clock.fixed(endedAt, ZoneOffset.UTC)).stop()
+
+        val reviewed = controller.review(note = "Finished reading", completedTaskIds = setOf("read"))!!
+
+        assertEquals(setOf("read"), store.completedTaskIds.toSet())
+        assertEquals(setOf("read"), reviewed.completedTaskIds)
+        assertEquals("Finished reading", reviewed.note)
+        assertEquals(started.startedAt, reviewed.startedAt)
+        assertEquals(endedAt, reviewed.endedAt)
+        assertEquals(17 * 60_000L + 23_000L, reviewed.actualMillis)
+        assertEquals("math", reviewed.focusAreaId)
+        assertEquals(
+            listOf(SessionTaskSnapshot("read", "Read chapter"), SessionTaskSnapshot("practice", "Solve exercises")),
+            reviewed.selectedTasks,
+        )
+    }
+
     @Test fun aNoTaskReviewCanBeSavedWithEmptyNotesWithoutCompletingAnyTask() {
         val store = MemorySessionStore()
         val controller = controller(store, "2026-11-10T12:00:00Z")
