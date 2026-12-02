@@ -156,7 +156,11 @@ internal fun SessionWorkspace(
                     }
                 }
                 SessionPanel.AREA->SessionSheet("CHOOSE YOUR DIRECTION","Focus area","Give this session a place in your personal universe.",{panel=SessionPanel.NONE},actions={SessionCancel("Manage focus areas") {panel=SessionPanel.NONE;onOpenFocusAreaSettings()}}) {
-                    Text("Tasks in one session must share a focus area. Finish the current timer before switching areas or starting a different task/session.",Modifier.padding(top=12.dp),color=CosmicMuted,fontSize=12.sp,lineHeight=18.sp)
+                    Text(
+                        if(selectedTaskIds.isNotEmpty()) "Changing focus areas clears selected tasks. Tasks in a session must share one focus area; finish the current timer before starting a different task or session."
+                        else "Tasks in one session must share a focus area. Finish the current timer before switching areas or starting a different task/session.",
+                        Modifier.padding(top=12.dp),color=CosmicMuted,fontSize=12.sp,lineHeight=18.sp,
+                    )
                     SessionGlass {
                         focusAreas.forEach {choice->SessionDivider();SessionRow(Icons.Outlined.Public,choice.name,"Focus area",selected=areaId==choice.id) {
                             if(areaId!=choice.id) selectedTaskIds=emptyList()

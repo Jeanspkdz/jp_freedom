@@ -122,6 +122,7 @@ class StudyTimerFlowTest {
         compose.onNodeWithText("Read").performClick()
         compose.onNodeWithText("Done selecting tasks").performClick()
         compose.onNodeWithText("Focus area").performScrollTo().performClick()
+        compose.onNodeWithText("Changing focus areas clears selected tasks. Tasks in a session must share one focus area; finish the current timer before starting a different task or session.").assertIsDisplayed()
         compose.onNodeWithText("Writing").performClick()
         compose.onNodeWithText("Start session").assertIsNotEnabled()
         compose.onNodeWithText("Choose tasks").performScrollTo().performClick()
